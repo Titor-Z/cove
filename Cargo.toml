@@ -1,0 +1,57 @@
+[package]
+name = "forge"
+version = "0.5.0"
+edition = "2024"
+rust-version = "1.89"
+description = "极简、单二进制的 Git 代码托管服务"
+license = "MIT"
+
+[dependencies]
+# Web 框架
+axum = "0.8"
+axum-extra = { version = "0.10", features = ["cookie"] }
+tokio = { version = "1", features = ["full"] }
+tower = "0.5"
+tower-http = { version = "0.6", features = ["trace", "compression-gzip"] }
+
+# 序列化
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# 存储:nodblite 单文件文档库
+nodblite = { path = "../nosqlite" }
+
+# Git:纯 Rust(gix)+ Smart HTTP / SSH 传输层
+gix = "0.80"
+gitserver-core = "0.0.3"
+gitserver-http = "0.0.3"
+http-body-util = "0.1"
+mime = "0.3"
+
+# SSH 服务端
+russh = "0.65"
+rand = "0.10"
+
+# 认证
+argon2 = "0.5"
+sha2 = "0.10"
+base64 = "0.22"
+getrandom = "0.4"
+
+# 静态资源内嵌
+rust-embed = "8"
+mime_guess = "2"
+
+# Markdown 渲染
+pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
+
+# 时间与日志
+chrono = { version = "0.4", features = ["serde"] }
+time = "0.3"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+thiserror = "2"
+
+[profile.release]
+lto = "thin"
+strip = true

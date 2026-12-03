@@ -1,0 +1,33 @@
+{
+  "name": "forge-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^7.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "svelte": "^5.57.3",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.3.8"
+  },
+  "dependencies": {
+    "@dicebear/adventurer": "9.4.2",
+    "@dicebear/avataaars": "9.4.2",
+    "@dicebear/big-smile": "9.4.2",
+    "@dicebear/bottts": "9.4.2",
+    "@dicebear/core": "9.4.2",
+    "@dicebear/fun-emoji": "9.4.2",
+    "@dicebear/lorelei": "9.4.2",
+    "@dicebear/micah": "9.4.2",
+    "@dicebear/notionists": "9.4.2",
+    "@dicebear/open-peeps": "9.4.2",
+    "@dicebear/personas": "9.4.2",
+    "@dicebear/pixel-art": "9.4.2",
+    "@dicebear/thumbs": "9.4.2",
+    "dompurify": "^3.2.7",
+    "marked": "^15.0.12"
+  }
+}
