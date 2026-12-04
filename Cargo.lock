@@ -952,7 +952,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 
 [[package]]
 name = "forge"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "argon2 0.5.3",
  "axum",
@@ -1123,8 +1123,6 @@ dependencies = [
 [[package]]
 name = "gitserver-core"
 version = "0.0.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a1602ba9d763304aa30d74bb3f3005be51c4b6db8312f7345f8d48f44f0c4825"
 dependencies = [
  "bytes",
  "gix",

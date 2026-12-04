@@ -5,6 +5,22 @@
 
 ---
 
+## 0.6.1 — 2026-12-05
+
+修复增量推送失败：客户端推送的 thin pack 使用 ref-delta 引用服务端已有对象，服务端此前未提供这些对象的查找入口，第二次及之后的推送返回 HTTP 400。本次通过本地补丁版 `gitserver-core` 向 gix-pack 传入仓库解析外部基对象，首次全量推送与后续增量推送均可用。
+
+### 更新内容
+
+- 修复增量推送返回 HTTP 400 的问题。
+- 引入 `vendor/gitserver-core` 本地补丁，`Cargo.toml` 通过 `[patch.crates-io]` 指向该目录。
+- 补丁内容为 `Bundle::write_to_directory` 的 `thin_pack_base_object_lookup` 传入仓库，解析 thin pack 的 ref-delta 基对象。
+
+**TodoLists[]**
+
+- TDBD5193D339C44C9BA33C66ECD187D5FD
+
+---
+
 ## 0.6.0 — 2026-12-05
 
 界面重构为 GitLab 18.6 风格的面板式布局，同时把仓库浏览补齐到可日常使用的程度。仓库页新增项目头、克隆下拉、GitHub 式关于栏与左侧上下文导航；代码区提供语法高亮、单提交改动与任意两版本对比；新增发行、标签、LOGO 与仓库重命名能力。

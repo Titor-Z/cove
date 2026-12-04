@@ -832,6 +832,34 @@ Markdown 解析库从静态导入改为按需动态导入。`marked` 与 `DOMPur
 
 ---
 
+## TL20261205T032147 — 增量推送 thin pack 修复
+
+**TaolunID**：TL20261205T032147
+
+**TodoIDs[]**：
+
+- TDBD5193D339C44C9BA33C66ECD187D5FD
+
+**主题**：排查并修复增量推送返回 HTTP 400
+
+**结论**：
+
+首次全量推送成功，第二次及之后的增量推送返回 HTTP 400，响应正文为 `protocol error: failed to write incoming pack: Ref delta objects are not supported as there is no way to look them up. Resolve them beforehand.`。
+
+Git 客户端增量推送默认发送 thin pack，包内对象可使用 ref-delta 引用服务端已有对象作为基准。`gitserver-core 0.0.3` 在调用 `gix_pack::Bundle::write_to_directory` 时把 `thin_pack_base_object_lookup` 传为 `None`，gix-pack 无法解析外部基对象，直接拒绝写入。
+
+官方最新版本仍为 0.0.3，未包含修复。处理方式是把 `gitserver-core` 源码复制到 `vendor/gitserver-core`，在 `write_pack` 中传入已打开的仓库作为基对象查找器，并在 `Cargo.toml` 用 `[patch.crates-io]` 指向本地目录。
+
+**取舍**：
+
+选择 vendoring 而不是等待上游发版，保证本仓库构建可复现；补丁范围限定为一个函数签名与一个参数，后续上游修复后可删除 `[patch.crates-io]` 并回到注册表版本。
+
+**风险**：
+
+本地补丁需要跟随上游升级手工同步；`vendor/` 目录体积约 136 kB，会进入仓库。
+
+---
+
 ## 认知修正
 
 ### 记录一
@@ -1017,3 +1045,11 @@ Markdown 解析库从静态导入改为按需动态导入。`marked` 与 `DOMPur
 **认知纠正**：网格列默认 `min-width:auto`，列内出现不换行的长内容时，列会被撑宽而不是产生滚动，整页出现横向溢出。
 **知识点**：给网格子项加 `min-w-0` 让列可收缩，长内容容器改用 `min-width:max-content`，把横向滚动限制在自身的 `overflow-auto` 容器内。
 **TaolunID**：TL20261205T023523
+
+### 记录二十四
+
+**技术方向**：Rust / Git 接收 thin pack
+**版本号**：`gix-pack 0.67`、`gitserver-core 0.0.3`
+**认知纠正**：Git 推送与拉取一样会使用 thin pack。增量推送时客户端用 ref-delta 引用服务端已有对象，只传新增对象；服务端必须在写包时把仓库作为基对象查找入口传入，否则 gix-pack 报 `Ref delta objects are not supported` 并返回 400。
+**知识点**：`gix_pack::Bundle::write_to_directory` 的 `thin_pack_base_object_lookup` 参数传 `Some(&repo)` 才会启用 `LookupRefDeltaObjectsIter` 并重写为完整包；传 `None` 时走直通分支，遇到 ref-delta 直接失败。`gitserver-core` 的 `apply_commands` 已持有 `gix::Repository`，可直接传给 `write_pack`。
+**TaolunID**：TL20261205T032147

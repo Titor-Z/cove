@@ -1,6 +1,6 @@
 [package]
 name = "forge"
-version = "0.6.0"
+version = "0.6.1"
 edition = "2024"
 rust-version = "1.89"
 description = "极简、单二进制的 Git 代码托管服务"
@@ -55,3 +55,8 @@ thiserror = "2"
 [profile.release]
 lto = "thin"
 strip = true
+
+# 本地补丁：官方 gitserver-core 未向 gix-pack 传入仓库用于解析 thin pack 的
+# ref-delta 基对象，导致增量推送返回 400。
+[patch.crates-io]
+gitserver-core = { path = "vendor/gitserver-core" }
