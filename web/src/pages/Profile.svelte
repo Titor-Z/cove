@@ -191,8 +191,12 @@
   }
 
   /// 设置单个选项。
+  ///
+  /// DiceBear 的枚举与颜色选项是集合属性，必须存为数组；
+  /// 传裸字符串会被逐字符解析，导致该风格的其他图层变成空白。
   function setOption(key, value) {
-    options = { ...options, [key]: value };
+    const stored = values[key]?.multiple ? [value] : value;
+    options = { ...options, [key]: stored };
     useGenerated();
   }
 
@@ -747,7 +751,10 @@
                                 kind: 'generated',
                                 style,
                                 seed,
-                                options: { ...options, [key]: value },
+                                options: {
+                                  ...options,
+                                  [key]: values[key]?.multiple ? [value] : value,
+                                },
                               },
                             }}
                             size={34}

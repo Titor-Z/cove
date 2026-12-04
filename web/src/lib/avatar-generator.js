@@ -57,7 +57,9 @@ export async function renderAvatar(styleId, seed, options = {}) {
   const ready = svgCache.get(key);
   if (ready) return ready;
 
-  const svg = createAvatar(style, { seed, radius: 50, ...options }).toString();
+  // 历史数据可能把集合型选项存成单个字符串，渲染前统一修正。
+  const normalized = normalizeOptions(style, options);
+  const svg = createAvatar(style, { seed, radius: 50, ...normalized }).toString();
   const dataUrl = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   if (svgCache.size >= MAX_CACHE_SIZE) {
     svgCache.delete(svgCache.keys().next().value);
@@ -69,6 +71,7 @@ export async function renderAvatar(styleId, seed, options = {}) {
 /// 一次读取某个风格的多组选项。
 ///
 /// 枚举型返回 `enum`，颜色型返回 `color`，未知键返回空列表。
+/// `multiple` 表示该项在 DiceBear 里是集合，赋值时必须传数组。
 export async function styleOptionValues(styleId, keys) {
   const style = await loadStyle(styleId);
   const map = {};
@@ -78,13 +81,32 @@ export async function styleOptionValues(styleId, keys) {
   return map;
 }
 
+/// 把选项值归一化为 DiceBear 要求的集合形式。
+///
+/// DiceBear 的枚举与颜色选项均为数组型属性；传入裸字符串时会被逐字符解析，
+/// 选项不匹配任何变体，最终渲染出大量空白图层。
+function normalizeOptions(style, options) {
+  const properties = style.schema?.properties ?? {};
+  const normalized = {};
+
+  for (const [key, value] of Object.entries(options)) {
+    const property = properties[key];
+    const needsArray = Boolean(property && (property.items?.enum || property.type === 'array'));
+    normalized[key] = needsArray && !Array.isArray(value) ? [value] : value;
+  }
+
+  return normalized;
+}
+
 /// 把 DiceBear 属性定义转换为统一的可选值描述。
 function valuesOf(property) {
-  if (!property) return { kind: 'none', values: [] };
-  if (property.enum) return { kind: 'enum', values: property.enum };
-  if (property.items?.enum) return { kind: 'enum', values: property.items.enum };
-  if (property.type === 'array' && property.items?.type === 'string') {
-    return { kind: 'color', values: property.default ?? [] };
+  if (!property) return { kind: 'none', values: [], multiple: false };
+  if (property.items?.enum) {
+    return { kind: 'enum', values: property.items.enum, multiple: true };
   }
-  return { kind: 'none', values: [] };
+  if (property.enum) return { kind: 'enum', values: property.enum, multiple: false };
+  if (property.type === 'array' && property.items?.type === 'string') {
+    return { kind: 'color', values: property.default ?? [], multiple: true };
+  }
+  return { kind: 'none', values: [], multiple: false };
 }

@@ -44,7 +44,10 @@ export function applyLocal(mode) {
   const next = normalize(mode);
   theme.mode = next;
   if (typeof document !== 'undefined') {
-    document.documentElement.dataset.theme = resolve(next);
+    // 与 data-theme 同步 color-scheme，原生滚动条与表单控件才会跟随主题。
+    const resolved = resolve(next);
+    document.documentElement.dataset.theme = resolved;
+    document.documentElement.style.colorScheme = resolved;
   }
   try {
     window.localStorage.setItem(STORAGE_KEY, next);
