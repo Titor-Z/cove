@@ -47,7 +47,7 @@
 
 <button
   type="button"
-  class="grid h-8 w-8 place-items-center rounded-full text-white/70 transition hover:bg-white/10 hover:text-white"
+  class="grid h-8 w-8 place-items-center rounded-md text-ink-500 transition hover:bg-surface/60 hover:text-ink-900"
   onclick={toggle}
   title={dark ? '切换到亮色' : '切换到暗色'}
   aria-label={dark ? '切换到亮色' : '切换到暗色'}

@@ -1,30 +1,33 @@
 <script>
-  // 认证页外壳：居中卡片 + 品牌标识。
-  import Icon from './Icon.svelte';
+  // 认证页外壳：外层底色 + 居中白色面板。
+  import Brand from './Brand.svelte';
 
   let { title, subtitle, children, footer } = $props();
 </script>
 
-<div class="flex min-h-[calc(100vh-3.5rem)] items-center justify-center px-4 py-12">
-  <div class="w-full max-w-[400px] rise">
-    <div class="mb-6 flex flex-col items-center text-center">
-      <span class="mb-3 grid h-11 w-11 place-items-center rounded-xl bg-brand-500 text-[20px] font-black text-white shadow-sm">
-        F
-      </span>
-      <h1 class="text-[22px] font-semibold tracking-tight">{title}</h1>
-      {#if subtitle}
-        <p class="mt-1.5 text-[13px] text-ink-500">{subtitle}</p>
+<div class="flex min-h-screen flex-col bg-shell px-4 py-8">
+  <div class="mx-auto w-full max-w-[960px]">
+    <Brand />
+  </div>
+
+  <div class="flex flex-1 items-center justify-center py-10">
+    <div class="w-full max-w-[400px]">
+      <div class="mb-5 text-center">
+        <h1 class="text-[22px] font-semibold tracking-tight">{title}</h1>
+        {#if subtitle}
+          <p class="mt-1.5 text-[13px] text-ink-500">{subtitle}</p>
+        {/if}
+      </div>
+
+      <div class="rounded-xl border border-line-soft bg-surface p-6 shadow-panel">
+        {@render children?.()}
+      </div>
+
+      {#if footer}
+        <div class="mt-4 text-center text-[13px] text-ink-500">
+          {@render footer()}
+        </div>
       {/if}
     </div>
-
-    <div class="card p-6">
-      {@render children?.()}
-    </div>
-
-    {#if footer}
-      <div class="mt-4 text-center text-[13px] text-ink-500">
-        {@render footer()}
-      </div>
-    {/if}
   </div>
 </div>

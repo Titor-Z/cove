@@ -46,6 +46,18 @@ pub struct Repository {
     /// 最后一次推送时间。
     #[serde(default)]
     pub pushed_at: Option<String>,
+    /// 自定义 LOGO 外链地址，为空时使用默认图标。
+    #[serde(default)]
+    pub logo_url: Option<String>,
+    /// 主页地址，为空表示未填写。
+    #[serde(default)]
+    pub website: Option<String>,
+    /// 主题标签，受数量与字符集限制。
+    #[serde(default)]
+    pub topics: Vec<String>,
+    /// 历史仓库名，用于旧地址回落查询。
+    #[serde(default)]
+    pub previous_names: Vec<String>,
 }
 
 impl Repository {
@@ -72,9 +84,52 @@ impl Repository {
             created_at: self.created_at.clone(),
             updated_at: self.updated_at.clone(),
             pushed_at: self.pushed_at.clone(),
+            logo_url: self.logo_url.clone(),
+            website: self.website.clone(),
+            topics: self.topics.clone(),
             clone_url: format!("{base_url}/{}/{}.git", self.owner, self.name),
             web_path: format!("/{}/{}", self.owner, self.name),
         }
+    }
+}
+
+/// 项目 LOGO 上传图片。
+///
+/// 单独存放，仓库文档只保留 `logo_url`，避免仓库列表携带大段 Base64。
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct RepoLogo {
+    /// 主键，与仓库 ID 相同。
+    #[serde(rename = "_id")]
+    pub id: String,
+    /// MIME 类型。
+    pub mime: String,
+    /// Base64 图片数据。
+    pub data: String,
+    /// 更新时间，RFC3339。
+    pub updated_at: String,
+}
+
+impl RepoLogo {
+    /// 转换为数据库文档。
+    pub fn to_document(&self) -> Result<nodblite::Document, AppError> {
+        let value = serde_json::to_value(self)?;
+        Ok(nodblite::Document::from_value(value)?)
+    }
+
+    /// 从数据库文档转换。
+    pub fn from_document(map: Map<String, Value>) -> Result<Self, AppError> {
+        Ok(serde_json::from_value(Value::Object(map))?)
+    }
+
+    /// 校验 data URL 并构造待保存的记录。
+    pub fn parse(repo_id: &str, data_url: &str, updated_at: String) -> Result<Self, AppError> {
+        let image = crate::models::avatar::parse_image_data_url(data_url)?;
+        Ok(Self {
+            id: repo_id.to_string(),
+            mime: image.mime,
+            data: image.data,
+            updated_at,
+        })
     }
 }
 
@@ -99,6 +154,12 @@ pub struct RepositoryView {
     pub updated_at: String,
     /// 最后推送时间。
     pub pushed_at: Option<String>,
+    /// 自定义 LOGO 外链地址。
+    pub logo_url: Option<String>,
+    /// 主页地址。
+    pub website: Option<String>,
+    /// 主题标签。
+    pub topics: Vec<String>,
     /// HTTP clone 地址。
     pub clone_url: String,
     /// Web 访问路径。

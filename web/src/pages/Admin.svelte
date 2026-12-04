@@ -2,6 +2,7 @@
   // 管理后台：实例概览、用户状态、全部仓库与审计日志。
   import { onMount } from 'svelte';
   import Icon from '../components/Icon.svelte';
+  import PageHeader from '../components/PageHeader.svelte';
   import Avatar from '../components/Avatar.svelte';
   import Modal from '../components/Modal.svelte';
   import { api } from '../lib/api.js';
@@ -234,18 +235,17 @@
   onMount(load);
 </script>
 
-<main class="mx-auto max-w-[1200px] px-4 py-8 sm:px-6">
-  <div class="rise">
-    <div class="flex flex-wrap items-end justify-between gap-3">
-      <div>
-        <h1 class="text-[22px] font-semibold tracking-tight">管理后台</h1>
-        <p class="mt-1 text-[13px] text-ink-500">管理实例内的账号与仓库。</p>
-      </div>
+<div>
+  <PageHeader title="管理后台" description="管理实例内的账号与仓库。">
+    {#snippet actions()}
       <button type="button" class="btn btn-secondary btn-sm" onclick={load} disabled={refreshing}>
         <Icon name="history" size={14} />
         {refreshing ? '刷新中…' : '刷新'}
       </button>
-    </div>
+    {/snippet}
+  </PageHeader>
+
+  <div class="max-w-[1240px] px-5 py-5 sm:px-7">
 
     {#if error}
       <p class="mt-4 rounded-md bg-danger-soft px-3 py-2 text-[12.5px] text-danger">{error}</p>
@@ -304,8 +304,8 @@
       </section>
 
       <section class="card mt-4 overflow-hidden">
-        <div class="flex items-center justify-between border-b border-line-soft px-5 py-3">
-          <h2 class="text-[14px] font-semibold">系统设置</h2>
+        <div class="flex items-center justify-between border-b border-line-soft bg-surface-muted px-4 py-2.5">
+          <h2 class="text-[13px] font-semibold">系统设置</h2>
           <button
             type="button"
             class="btn btn-primary btn-sm"
@@ -317,7 +317,7 @@
         </div>
 
         <div class="divide-y divide-line-faint">
-          <div class="flex items-center gap-4 px-4 py-4 sm:px-5">
+          <div class="flex items-center gap-4 px-4 py-3.5">
             <div class="min-w-0 flex-1">
               <p class="text-[13px] font-medium">开放注册</p>
               <p class="mt-0.5 text-[11.5px] text-ink-400">
@@ -342,7 +342,7 @@
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 px-4 py-4 sm:px-5">
+          <div class="flex flex-wrap items-center gap-3 px-4 py-3.5">
             <div class="min-w-0 flex-1">
               <p class="text-[13px] font-medium">默认仓库可见性</p>
               <p class="mt-0.5 text-[11.5px] text-ink-400">
@@ -370,14 +370,14 @@
       </section>
 
       <section class="card mt-4 overflow-hidden">
-        <div class="flex items-center justify-between border-b border-line-soft px-5 py-3">
-          <h2 class="text-[14px] font-semibold">用户</h2>
+        <div class="flex items-center justify-between border-b border-line-soft bg-surface-muted px-4 py-2.5">
+          <h2 class="text-[13px] font-semibold">用户</h2>
           <span class="text-[12px] text-ink-400">{users.length} 个</span>
         </div>
 
         <div class="divide-y divide-line-faint">
           {#each users as user (user.id)}
-            <div class="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+            <div class="flex flex-wrap items-center gap-3 px-4 py-3">
               <Avatar user={user} size={32} />
 
               <div class="min-w-0 flex-1">
@@ -430,17 +430,17 @@
       </section>
 
       <section class="card mt-4 overflow-hidden">
-        <div class="flex items-center justify-between border-b border-line-soft px-5 py-3">
-          <h2 class="text-[14px] font-semibold">仓库</h2>
+        <div class="flex items-center justify-between border-b border-line-soft bg-surface-muted px-4 py-2.5">
+          <h2 class="text-[13px] font-semibold">仓库</h2>
           <span class="text-[12px] text-ink-400">{repos.length} 个</span>
         </div>
 
         {#if repos.length === 0}
-          <div class="px-5 py-10 text-center text-[13px] text-ink-400">还没有仓库</div>
+          <div class="px-4 py-10 text-center text-[13px] text-ink-400">还没有仓库</div>
         {:else}
           <div class="divide-y divide-line-faint">
             {#each repos as repo (repo.id)}
-              <div class="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+              <div class="flex flex-wrap items-center gap-3 px-4 py-3">
                 <Icon name="folder" size={16} class="shrink-0 text-ink-400" />
 
                 <div class="min-w-0 flex-1">
@@ -477,17 +477,17 @@
       </section>
 
       <section class="card mt-4 overflow-hidden">
-        <div class="flex items-center justify-between border-b border-line-soft px-5 py-3">
-          <h2 class="text-[14px] font-semibold">审计日志</h2>
+        <div class="flex items-center justify-between border-b border-line-soft bg-surface-muted px-4 py-2.5">
+          <h2 class="text-[13px] font-semibold">审计日志</h2>
           <span class="text-[12px] text-ink-400">最近 {audit.length} 条</span>
         </div>
 
         {#if audit.length === 0}
-          <div class="px-5 py-10 text-center text-[13px] text-ink-400">还没有管理操作</div>
+          <div class="px-4 py-10 text-center text-[13px] text-ink-400">还没有管理操作</div>
         {:else}
           <div class="divide-y divide-line-faint">
             {#each audit as log (log.id)}
-              <div class="flex items-start gap-3 px-4 py-3 sm:px-5">
+              <div class="flex items-start gap-3 px-4 py-3">
                 <span class="mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-md bg-surface-soft text-ink-400">
                   <Icon name={auditIcon(log.action)} size={13} />
                 </span>
@@ -505,7 +505,7 @@
       </section>
     {/if}
   </div>
-</main>
+</div>
 
 <Modal
   open={pendingUser !== null}

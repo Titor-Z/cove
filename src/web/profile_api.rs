@@ -11,7 +11,7 @@ use serde::Deserialize;
 
 use crate::{
     error::AppError,
-    models::{AvatarUpdate, MetaView, SshKeyView, Theme, UserView},
+    models::{AvatarUpdate, MetaView, SshKeyView, Theme, UserEmailView, UserView},
     state::AppState,
     web::extractors::CurrentUser,
 };
@@ -32,6 +32,21 @@ pub struct SshKeyCreate {
     pub public_key: String,
 }
 
+/// 新增提交邮箱请求体。
+#[derive(Debug, Deserialize)]
+pub struct EmailCreate {
+    /// 邮箱地址。
+    pub email: String,
+}
+
+/// 邮箱更新请求体，当前仅支持设为主邮箱。
+#[derive(Debug, Deserialize)]
+pub struct EmailUpdate {
+    /// 是否设为主邮箱。
+    #[serde(default)]
+    pub is_primary: bool,
+}
+
 /// 公开站点信息。
 pub async fn meta(State(state): State<AppState>) -> Result<Json<MetaView>, AppError> {
     let settings = state.settings.get()?;
@@ -42,6 +57,47 @@ pub async fn meta(State(state): State<AppState>) -> Result<Json<MetaView>, AppEr
         ssh_url: state.config.ssh_url.clone(),
         version: env!("CARGO_PKG_VERSION").to_string(),
     }))
+}
+
+/// 列出当前用户绑定的提交邮箱。
+pub async fn list_emails(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+) -> Result<Json<Vec<UserEmailView>>, AppError> {
+    Ok(Json(state.auth.list_emails(&user)?))
+}
+
+/// 新增提交邮箱。
+pub async fn add_email(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    Json(payload): Json<EmailCreate>,
+) -> Result<Json<UserEmailView>, AppError> {
+    Ok(Json(state.auth.add_email(&user, &payload.email)?))
+}
+
+/// 删除提交邮箱。
+pub async fn delete_email(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Json<serde_json::Value>, AppError> {
+    state.auth.delete_email(&user, &id)?;
+    Ok(Json(serde_json::json!({ "ok": true })))
+}
+
+/// 设为主邮箱。
+pub async fn set_primary_email(
+    CurrentUser(user): CurrentUser,
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+    Json(payload): Json<EmailUpdate>,
+) -> Result<Json<UserView>, AppError> {
+    if !payload.is_primary {
+        return Err(AppError::BadRequest("仅支持设为主邮箱".to_string()));
+    }
+
+    Ok(Json(state.auth.set_primary_email(&user, &id)?))
 }
 
 /// 更新当前用户的界面主题。

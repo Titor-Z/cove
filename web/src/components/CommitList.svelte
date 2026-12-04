@@ -96,24 +96,35 @@
   }
 </script>
 
-<div class="rise">
+<div>
   <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
     <div class="flex items-center gap-2">
       <BranchSelect branches={branches} value={activeRef} onchange={switchBranch} />
       <span class="text-[12.5px] text-ink-400">的提交</span>
     </div>
-    {#if commits.length > 0}
-      <span class="text-[12px] text-ink-400">已显示 {commits.length} 条</span>
-    {/if}
+    <div class="flex items-center gap-3">
+      {#if commits.length > 0}
+        <span class="text-[12px] text-ink-400">已显示 {commits.length} 条</span>
+      {/if}
+      <a
+        href={projectPath(repository.owner, repository.name, 'compare', {
+          from: `${activeRef}~1`,
+          to: activeRef,
+        })}
+        class="btn btn-secondary btn-sm"
+      >
+        对比
+      </a>
+    </div>
   </div>
 
   {#if error}
-    <div class="card px-5 py-10 text-center">
+    <div class="rounded-lg border border-line-soft px-5 py-10 text-center">
       <p class="text-[14px] font-medium">无法读取提交</p>
       <p class="mt-1 text-[13px] text-ink-500">{error}</p>
     </div>
   {:else if loading}
-    <div class="card divide-y divide-line-faint">
+    <div class="overflow-hidden rounded-lg border border-line-soft divide-y divide-line-faint">
       {#each Array(5) as _, index (index)}
         <div class="flex items-center gap-3 px-4 py-3.5">
           <div class="h-8 w-8 animate-pulse rounded-full bg-surface-strong"></div>
@@ -125,14 +136,14 @@
       {/each}
     </div>
   {:else if commits.length === 0}
-    <div class="card px-5 py-14 text-center">
+    <div class="rounded-lg border border-line-soft px-5 py-14 text-center">
       <p class="text-[14px] font-medium">这个分支还没有提交</p>
       <p class="mt-1 text-[13px] text-ink-500">推送代码后，提交记录会出现在这里。</p>
     </div>
   {:else}
-    <div class="card divide-y divide-line-faint overflow-hidden">
+    <div class="overflow-hidden rounded-lg border border-line-soft divide-y divide-line-faint">
       {#each commits as commit (commit.id)}
-        <article class="flex items-start gap-3 px-4 py-3.5 transition hover:bg-surface-muted">
+        <article class="flex items-start gap-3 px-4 py-3 transition hover:bg-surface-hover">
           <span
             class="mt-0.5 grid h-8 w-8 shrink-0 place-items-center rounded-full text-[11px] font-semibold text-white"
             style="background:{avatarColor(commit.author_name)}"
@@ -142,9 +153,15 @@
           </span>
 
           <div class="min-w-0 flex-1">
-            <p class="break-words text-[13.5px] font-medium leading-snug text-ink-900">
+            <a
+              href={projectPath(repository.owner, repository.name, 'commit', {
+                path: commit.id,
+                ref: activeRef,
+              })}
+              class="break-words text-[13.5px] font-medium leading-snug text-ink-900 hover:text-brand-700"
+            >
               {commitTitle(commit.message) || '(无提交信息)'}
-            </p>
+            </a>
             {#if commitBody(commit.message)}
               <p class="mt-0.5 line-clamp-2 whitespace-pre-line break-words text-[12.5px] leading-relaxed text-ink-500">
                 {commitBody(commit.message)}
@@ -161,12 +178,16 @@
           </div>
 
           <div class="flex shrink-0 items-center gap-1.5 pt-0.5">
-            <code
-              class="rounded-md border border-line bg-surface-muted px-2 py-1 font-mono text-[11px] text-ink-500"
+            <a
+              href={projectPath(repository.owner, repository.name, 'commit', {
+                path: commit.id,
+                ref: activeRef,
+              })}
+              class="rounded border border-line-soft bg-surface-muted px-1.5 py-0.5 font-mono text-[11px] text-ink-500 hover:text-brand-700"
               title={commit.id}
             >
               {shortSha(commit.id)}
-            </code>
+            </a>
           </div>
         </article>
       {/each}

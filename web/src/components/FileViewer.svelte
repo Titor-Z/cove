@@ -3,6 +3,7 @@
   import Icon from './Icon.svelte';
   import CopyButton from './CopyButton.svelte';
   import { api } from '../lib/api.js';
+  import { highlightLines } from '../lib/highlight.js';
   import { projectPath } from '../lib/router.svelte.js';
   import { formatBytes } from '../lib/format.js';
 
@@ -11,6 +12,8 @@
   let blob = $state(null);
   let loading = $state(true);
   let error = $state('');
+  // 高亮结果；为空时降级为纯文本。
+  let tokens = $state(null);
 
   // 当前展示的版本。
   const revision = $derived(ref || repository.default_branch);
@@ -60,13 +63,29 @@
 
     return () => controller.abort();
   });
+  $effect(() => {
+    // 文件内容到位后按需高亮，旧结果不覆盖新文件。
+    const content = blob && !blob.is_binary ? blob.content : null;
+    const filePath = path;
+    tokens = null;
+    if (content === null) return;
+
+    let alive = true;
+    highlightLines(content, filePath)
+      .then((result) => alive && (tokens = result))
+      .catch(() => {});
+
+    return () => {
+      alive = false;
+    };
+  });
 </script>
 
-<div class="rise">
+<div>
   <div class="mb-3 flex min-w-0 flex-wrap items-center gap-1 text-[13px]">
     <a
       href={projectPath(repository.owner, repository.name, 'code', { ref: revision })}
-      class="shrink-0 rounded px-1.5 py-1 font-medium text-ink-700 hover:bg-surface"
+      class="shrink-0 rounded px-1.5 py-1 font-medium text-ink-700 hover:bg-surface-hover hover:text-brand-700"
     >
       {repository.name}
     </a>
@@ -80,7 +99,7 @@
             path: crumb.path,
             ref: revision,
           })}
-          class="truncate rounded px-1.5 py-1 text-ink-500 hover:bg-surface hover:text-ink-800"
+          class="truncate rounded px-1.5 py-1 text-ink-500 hover:bg-surface-hover hover:text-ink-800"
         >
           {crumb.name}
         </a>
@@ -89,12 +108,12 @@
   </div>
 
   {#if error}
-    <div class="card px-5 py-10 text-center">
+    <div class="rounded-lg border border-line-soft px-5 py-10 text-center">
       <p class="text-[14px] font-medium">无法读取文件</p>
       <p class="mt-1 text-[13px] text-ink-500">{error}</p>
     </div>
   {:else}
-    <div class="card overflow-hidden">
+    <div class="overflow-hidden rounded-lg border border-line-soft">
       <div class="flex flex-wrap items-center gap-2 border-b border-line-soft bg-surface-muted px-4 py-2.5">
         <Icon name="file" size={15} class="text-ink-400" />
         <span class="truncate text-[13px] font-medium">{blob?.name || path.split('/').pop()}</span>
@@ -130,10 +149,13 @@
         {/if}
         <div class="overflow-auto bg-code">
           <div class="min-w-full py-3 font-mono text-[12.5px] leading-[1.65] text-code-text">
-            {#each lines as line, index (index)}
+            {#each tokens ?? lines as line, index (index)}
               <div class="grid grid-cols-[3.5rem_1fr] hover:bg-white/5">
                 <span class="select-none pr-3 text-right text-code-muted">{index + 1}</span>
-                <span class="whitespace-pre pr-6">{line || ' '}</span>
+                <span class="whitespace-pre pr-6"
+                  >{#if tokens}{#each line as token}<span style={token.style}>{token.text}</span
+                      >{/each}{:else}{line || ' '}{/if}</span
+                >
               </div>
             {/each}
           </div>

@@ -66,6 +66,11 @@ impl RepositoryStore {
         self.find_many(filter)
     }
 
+    /// 查询指定所有者的全部仓库。
+    pub fn list_by_owner(&self, owner: &str) -> Result<Vec<Repository>, AppError> {
+        self.find_many(json!({ "owner": owner }))
+    }
+
     /// 按主键更新仓库文档。
     pub fn update_by_id(&self, id: &str, update: &Update) -> Result<(), AppError> {
         self.database.update_by_id(COLLECTION, id, update)?;

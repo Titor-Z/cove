@@ -17,8 +17,8 @@ use serde_json::json;
 
 use crate::{
     error::AppError,
-    models::{Repository, User, Visibility},
-    store::RepositoryStore,
+    models::{RepoLogo, Repository, User, Visibility},
+    store::{ReleaseStore, RepoLogoStore, RepositoryStore},
     util::now_rfc3339,
 };
 
@@ -36,16 +36,28 @@ pub struct CreateRepoInput {
 /// 更新仓库的输入参数。
 #[derive(Debug, Clone)]
 pub struct UpdateRepoInput {
+    /// 新的仓库名，省略时保持不变。
+    pub name: Option<String>,
     /// 新的仓库描述。
     pub description: String,
     /// 新的可见性。
     pub visibility: Visibility,
+    /// 新的 LOGO 外链地址，空串表示恢复默认图标。
+    pub logo_url: String,
+    /// 新的主页地址，空串表示清空。
+    pub website: String,
+    /// 新的主题标签列表。
+    pub topics: Vec<String>,
 }
 
 /// 仓库服务。
 pub struct RepoService {
     /// 仓库数据访问。
     store: Arc<RepositoryStore>,
+    /// 发行数据访问，仓库删除时级联清理。
+    releases: Arc<ReleaseStore>,
+    /// 上传 LOGO 数据访问。
+    logos: Arc<RepoLogoStore>,
     /// 裸仓库根目录。
     git_root: PathBuf,
     /// gitserver 共享状态，用于动态注册仓库。
@@ -54,9 +66,17 @@ pub struct RepoService {
 
 impl RepoService {
     /// 创建仓库服务。
-    pub fn new(store: Arc<RepositoryStore>, git_root: PathBuf, git_state: SharedState) -> Self {
+    pub fn new(
+        store: Arc<RepositoryStore>,
+        releases: Arc<ReleaseStore>,
+        logos: Arc<RepoLogoStore>,
+        git_root: PathBuf,
+        git_state: SharedState,
+    ) -> Self {
         Self {
             store,
+            releases,
+            logos,
             git_root,
             git_state,
         }
@@ -107,6 +127,10 @@ impl RepoService {
             created_at: now_rfc3339(),
             updated_at: now_rfc3339(),
             pushed_at: None,
+            logo_url: None,
+            website: None,
+            topics: Vec::new(),
+            previous_names: Vec::new(),
         };
 
         let path = self.repo_path(&repository);
@@ -146,35 +170,113 @@ impl RepoService {
             fs::remove_dir_all(&path)?;
         }
 
+        self.releases.delete_for_repo(&repository.id)?;
+        self.logos.delete_for_repo(&repository.id)?;
         self.store.delete(&repository.id)?;
         Ok(())
     }
 
-    /// 更新仓库描述与可见性。
+    /// 更新仓库名称、描述、可见性、LOGO、主页与主题。
     pub fn update(
         &self,
         repository: &Repository,
         input: UpdateRepoInput,
     ) -> Result<Repository, AppError> {
+        let name = match input.name {
+            Some(raw) => Self::normalize_repo_name(&raw)?,
+            None => repository.name.clone(),
+        };
+        let renamed = name != repository.name;
+
+        if renamed
+            && self
+                .store
+                .find_by_owner_and_name(&repository.owner, &name)?
+                .is_some()
+        {
+            return Err(AppError::Conflict(format!("仓库 {name} 已存在")));
+        }
+
         let description = Self::normalize_description(&input.description);
+        let logo_url = input.logo_url.trim();
+        let logo_url = (!logo_url.is_empty()).then(|| logo_url.to_string());
+        let website = Self::normalize_website(&input.website)?;
+        let topics = Self::normalize_topics(&input.topics)?;
+        let mut previous_names = repository.previous_names.clone();
+        if renamed {
+            previous_names.push(repository.name.clone());
+        }
         let now = now_rfc3339();
         let update = Update::from_value(&json!({
             "$set": {
+                "name": name,
+                "previous_names": previous_names,
                 "description": description,
                 "visibility": input.visibility,
+                "logo_url": logo_url,
+                "website": website,
+                "topics": topics,
                 "updated_at": now
             }
         }))
         .map_err(|error| AppError::Internal(format!("仓库更新解析失败: {error}")))?;
 
+        // 先迁移目录与注册，再写库；写库失败时回滚目录与注册。
+        let active = match renamed {
+            true => Some(self.rename_bare_repository(repository, &name)?),
+            false => None,
+        };
+
+        if let Err(error) = self.store.update_by_id(&repository.id, &update) {
+            if let Some(active) = &active {
+                let _ = self.rename_bare_repository(active, &repository.name);
+            }
+            return Err(error);
+        }
+
+        self.find(&repository.owner, &name)
+    }
+
+    /// 保存上传的项目 LOGO，并把 `logo_url` 指向本站固定地址。
+    pub fn save_logo(
+        &self,
+        repository: &Repository,
+        data_url: &str,
+    ) -> Result<Repository, AppError> {
+        let now = now_rfc3339();
+        let logo = RepoLogo::parse(&repository.id, data_url, now.clone())?;
+        self.logos.upsert(&logo)?;
+
+        // 版本参数用于刷新浏览器缓存，地址本身只依赖仓库 ID，重命名后不变。
+        let logo_url = format!(
+            "/api/repo-logos/{}?v={}",
+            repository.id,
+            nodblite::document::ObjectId::generate()
+        );
+        let update = Update::from_value(&json!({
+            "$set": { "logo_url": logo_url, "updated_at": now }
+        }))
+        .map_err(|error| AppError::Internal(format!("仓库更新解析失败: {error}")))?;
         self.store.update_by_id(&repository.id, &update)?;
+
         self.find(&repository.owner, &repository.name)
     }
 
-    /// 按所有者与仓库名查询。
+    /// 读取上传的项目 LOGO。
+    pub fn logo_image(&self, repository_id: &str) -> Result<Option<RepoLogo>, AppError> {
+        self.logos.find_by_repo(repository_id)
+    }
+
+    /// 按所有者与仓库名查询，未命中时按历史名称回落。
     pub fn find(&self, owner: &str, name: &str) -> Result<Repository, AppError> {
+        if let Some(repository) = self.store.find_by_owner_and_name(owner, name)? {
+            return Ok(repository);
+        }
+
         self.store
-            .find_by_owner_and_name(owner, name)?
+            .list_by_owner(owner)?
+            .into_iter()
+            .find(|repository| repository.previous_names.iter().any(|old| old == name))
             .ok_or_else(|| AppError::NotFound(format!("仓库 {owner}/{name} 不存在")))
     }
 
@@ -238,6 +340,44 @@ impl RepoService {
         }))
         .map_err(|error| AppError::Internal(format!("仓库更新解析失败: {error}")))?;
         self.store.update_by_id(&repository.id, &update)
+    }
+
+    /// 迁移裸仓库目录与 gitserver 注册；任一步失败时回滚。
+    fn rename_bare_repository(
+        &self,
+        repository: &Repository,
+        new_name: &str,
+    ) -> Result<Repository, AppError> {
+        let source = self.repo_path(repository);
+        let mut renamed = repository.clone();
+        renamed.name = new_name.to_string();
+        let target = self.repo_path(&renamed);
+
+        // 目录缺失时只改文档，交给启动同步核对。
+        if !source.exists() {
+            return Ok(renamed);
+        }
+
+        if target.exists() {
+            return Err(AppError::Conflict(format!(
+                "仓库目录已存在: {}",
+                target.display()
+            )));
+        }
+
+        fs::rename(&source, &target)?;
+        let _ = self.git_state.unregister_repo(&self.relative_repo_path(repository));
+
+        if let Err(error) = self
+            .git_state
+            .register_repo(self.repo_info(&renamed, target.clone()))
+        {
+            let _ = fs::rename(&target, &source);
+            let _ = self.git_state.register_repo(self.repo_info(repository, source));
+            return Err(AppError::Internal(format!("仓库注册失败: {error}")));
+        }
+
+        Ok(renamed)
     }
 
     /// 返回仓库的裸仓库目录。
@@ -325,5 +465,46 @@ impl RepoService {
     /// 规范化描述长度。
     fn normalize_description(raw: &str) -> String {
         raw.trim().chars().take(512).collect()
+    }
+
+    /// 校验主页地址，仅接受 http(s) 绝对地址。
+    fn normalize_website(raw: &str) -> Result<Option<String>, AppError> {
+        let value = raw.trim();
+        if value.is_empty() {
+            return Ok(None);
+        }
+        let valid = ["http://", "https://"]
+            .iter()
+            .any(|scheme| value.starts_with(scheme) && value.len() > scheme.len());
+        if !valid || value.chars().count() > 2048 {
+            return Err(AppError::BadRequest(
+                "主页地址需以 http:// 或 https:// 开头".to_string(),
+            ));
+        }
+        Ok(Some(value.to_string()))
+    }
+
+    /// 校验主题标签：小写字母、数字、连字符与下划线，最多 20 个。
+    fn normalize_topics(raw: &[String]) -> Result<Vec<String>, AppError> {
+        let mut topics: Vec<String> = Vec::new();
+        for item in raw {
+            let topic = item.trim().trim_start_matches('#').to_lowercase();
+            if topic.is_empty() {
+                continue;
+            }
+            let valid = topic
+                .chars()
+                .all(|ch| ch.is_ascii_lowercase() || ch.is_ascii_digit() || ch == '-' || ch == '_');
+            if !valid || topic.chars().count() > 50 {
+                return Err(AppError::BadRequest(format!(
+                    "主题标签「{topic}」只能包含小写字母、数字、连字符与下划线，且不超过 50 个字符"
+                )));
+            }
+            if !topics.contains(&topic) {
+                topics.push(topic);
+            }
+        }
+        topics.truncate(20);
+        Ok(topics)
     }
 }

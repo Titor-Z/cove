@@ -54,10 +54,10 @@ export function initials(name) {
 /// 根据用户名生成稳定的头像底色。
 export function avatarColor(name) {
   const palette = [
-    '#e2560c',
+    '#1f75cb',
     '#0e7490',
     '#7c3aed',
-    '#b45309',
+    '#475569',
     '#15803d',
     '#be123c',
     '#4338ca',

@@ -6,6 +6,7 @@ pub mod browse_api;
 pub mod extractors;
 pub mod git_api;
 pub mod profile_api;
+pub mod releases_api;
 pub mod repo_api;
 pub mod static_assets;
 
@@ -37,6 +38,14 @@ pub fn build_router(state: AppState) -> Router {
             "/api/profile/ssh-keys/{id}",
             delete(profile_api::delete_ssh_key),
         )
+        .route(
+            "/api/profile/emails",
+            get(profile_api::list_emails).post(profile_api::add_email),
+        )
+        .route(
+            "/api/profile/emails/{id}",
+            delete(profile_api::delete_email).patch(profile_api::set_primary_email),
+        )
         .route("/api/users/{username}/avatar", get(profile_api::avatar))
         .route("/api/auth/register", post(auth_api::register))
         .route("/api/auth/login", post(auth_api::login))
@@ -58,12 +67,43 @@ pub fn build_router(state: AppState) -> Router {
                 .delete(repo_api::delete_repo),
         )
         .route(
+            "/api/repos/{owner}/{repo}/logo",
+            post(repo_api::upload_logo),
+        )
+        .route("/api/repo-logos/{id}", get(repo_api::repo_logo))
+        .route(
             "/api/repos/{owner}/{repo}/branches",
             get(browse_api::list_branches),
         )
         .route(
             "/api/repos/{owner}/{repo}/commits",
             get(browse_api::list_commits),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/tags",
+            get(browse_api::list_tags),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/releases",
+            get(releases_api::list_releases).post(releases_api::create_release),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/releases/{*tag}",
+            get(releases_api::get_release)
+                .patch(releases_api::update_release)
+                .delete(releases_api::delete_release),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/contributors",
+            get(browse_api::list_contributors),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/languages",
+            get(browse_api::list_languages),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/files",
+            get(browse_api::search_files),
         )
         .route(
             "/api/repos/{owner}/{repo}/tree",
@@ -80,6 +120,14 @@ pub fn build_router(state: AppState) -> Router {
         .route(
             "/api/repos/{owner}/{repo}/readme",
             get(browse_api::get_readme),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/commit-diff",
+            get(browse_api::get_commit_diff),
+        )
+        .route(
+            "/api/repos/{owner}/{repo}/compare",
+            get(browse_api::compare_commits),
         )
         .route("/api/admin/overview", get(admin_api::overview))
         .route(

@@ -409,21 +409,21 @@ fn validate_option_value(value: &str, is_color: bool) -> Result<(), AppError> {
 }
 
 /// 校验并解析图片 data URL。
-fn parse_image_data_url(data_url: &str) -> Result<UploadedAvatar, AppError> {
+pub(crate) fn parse_image_data_url(data_url: &str) -> Result<UploadedAvatar, AppError> {
     if data_url.len() > MAX_DATA_URL_LEN {
-        return Err(AppError::BadRequest("头像图片过大".to_string()));
+        return Err(AppError::BadRequest("图片过大".to_string()));
     }
 
     let (prefix, encoded) = IMAGE_PREFIXES
         .iter()
         .find_map(|prefix| data_url.strip_prefix(prefix).map(|rest| (*prefix, rest)))
-        .ok_or_else(|| AppError::BadRequest("头像仅支持 WebP、PNG 或 JPEG".to_string()))?;
+        .ok_or_else(|| AppError::BadRequest("图片仅支持 WebP、PNG 或 JPEG".to_string()))?;
 
     let bytes = STANDARD
         .decode(encoded)
-        .map_err(|_| AppError::BadRequest("头像图片编码无效".to_string()))?;
+        .map_err(|_| AppError::BadRequest("图片编码无效".to_string()))?;
     if bytes.is_empty() {
-        return Err(AppError::BadRequest("头像图片为空".to_string()));
+        return Err(AppError::BadRequest("图片为空".to_string()));
     }
 
     let mime = prefix

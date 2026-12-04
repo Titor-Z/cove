@@ -28,6 +28,7 @@
     "@dicebear/pixel-art": "9.4.2",
     "@dicebear/thumbs": "9.4.2",
     "dompurify": "^3.2.7",
-    "marked": "^15.0.12"
+    "marked": "^15.0.12",
+    "shiki": "^4.6.0"
   }
 }

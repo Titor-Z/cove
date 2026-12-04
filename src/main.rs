@@ -24,12 +24,14 @@ use tracing_subscriber::EnvFilter;
 
 use crate::{
     config::Config,
+    models::UserEmail,
     service::{AdminService, AuthService, RepoService},
     state::AppState,
     store::{
-        AuditStore, AvatarStore, RepositoryStore, SessionStore, SettingsStore, SshKeyStore,
-        TokenStore, UserStore,
+        AuditStore, AvatarStore, ReleaseStore, RepoLogoStore, RepositoryStore, SessionStore,
+        SettingsStore, SshKeyStore, TokenStore, UserEmailStore, UserStore,
     },
+    util::normalize_email,
 };
 
 #[tokio::main]
@@ -50,6 +52,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let settings = Arc::new(SettingsStore::new(database.clone()));
     let avatars = Arc::new(AvatarStore::new(database.clone()));
     let ssh_keys = Arc::new(SshKeyStore::new(database.clone()));
+    let releases = Arc::new(ReleaseStore::new(database.clone()));
+    let repo_logos = Arc::new(RepoLogoStore::new(database.clone()));
+    let emails = Arc::new(UserEmailStore::new(database.clone()));
+
+    // 回填历史用户的注册邮箱，使旧数据也能关联提交作者。
+    migrate_user_emails(&users, &emails)?;
 
     let git_state = SharedState::with_dynamic_registry(
         AuthConfig::default(),
@@ -62,6 +70,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let repo_service = Arc::new(RepoService::new(
         repositories.clone(),
+        releases.clone(),
+        repo_logos,
         config.git_root.clone(),
         git_state.clone(),
     ));
@@ -78,12 +88,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     ));
 
     let auth_service = Arc::new(AuthService::new(
-        users,
+        users.clone(),
         sessions,
-        tokens,
+        tokens.clone(),
         settings.clone(),
         avatars,
         ssh_keys,
+        emails.clone(),
         config.clone(),
     ));
 
@@ -92,7 +103,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         auth: auth_service,
         repos: repo_service,
         admin: admin_service,
+        users,
+        emails,
         settings,
+        releases,
         git_state,
     };
 
@@ -146,6 +160,13 @@ fn ensure_indexes(database: &Database) -> Result<(), Box<dyn std::error::Error>>
         true,
         false,
     )?;
+    database.create_index_composite(
+        "releases",
+        "uniq_release_repo_tag",
+        &["repo_id", "tag_name"],
+        true,
+        false,
+    )?;
     database.create_index("tokens", "uniq_token_hash", "token_hash", true, false)?;
     database.create_index(
         "ssh_keys",
@@ -154,5 +175,38 @@ fn ensure_indexes(database: &Database) -> Result<(), Box<dyn std::error::Error>>
         true,
         false,
     )?;
+    // 一个邮箱只能属于一个账号。
+    database.create_index("user_emails", "uniq_email", "email", true, false)?;
+    Ok(())
+}
+
+/// 把历史用户的注册邮箱回填为邮箱绑定记录。
+///
+/// 已有绑定或邮箱被其他账号占用时跳过，因此可重复执行。
+fn migrate_user_emails(
+    users: &UserStore,
+    emails: &UserEmailStore,
+) -> Result<(), Box<dyn std::error::Error>> {
+    for user in users.list_all()? {
+        let Some(raw) = user.email.as_deref() else {
+            continue;
+        };
+        let email = normalize_email(raw);
+        if email.is_empty() || emails.find_by_email(&email)?.is_some() {
+            continue;
+        }
+
+        let binding = UserEmail {
+            id: nodblite::document::ObjectId::generate(),
+            user_id: user.id.clone(),
+            email,
+            is_primary: true,
+            created_at: user.created_at.clone(),
+        };
+        if let Err(error) = emails.insert(&binding) {
+            tracing::warn!(%error, user = %user.username, "历史邮箱回填失败");
+        }
+    }
+
     Ok(())
 }

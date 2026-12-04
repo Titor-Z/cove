@@ -5,6 +5,16 @@ export const router = $state({
   path: normalize(window.location.pathname + window.location.search),
 });
 
+/// 拼接非空查询参数。
+function queryString(params) {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (value) search.set(key, value);
+  }
+  const text = search.toString();
+  return text ? `?${text}` : '';
+}
+
 /// 规范化路径，保证以 `/` 开头。
 function normalize(path) {
   return path.startsWith('/') ? path : `/${path}`;
@@ -87,15 +97,60 @@ export function parseRoute(path = router.path) {
     return { name: 'project', owner, repo, view, path: '', ref: query.ref || '', query };
   }
 
+  if (view === 'commit') {
+    return {
+      name: 'project',
+      owner,
+      repo,
+      view,
+      path: rest.join('/'),
+      ref: query.ref || '',
+      query,
+    };
+  }
+
+  if (view === 'compare') {
+    return {
+      name: 'project',
+      owner,
+      repo,
+      view,
+      path: '',
+      ref: query.ref || '',
+      from: query.from || '',
+      to: query.to || '',
+      mergeBase: query.merge_base === '1' || query.merge_base === 'true',
+      query,
+    };
+  }
+
   if (['branches', 'settings'].includes(view)) {
     return { name: 'project', owner, repo, view, path: '', ref: query.ref || '', query };
+  }
+
+  if (view === 'releases') {
+    return {
+      name: 'project',
+      owner,
+      repo,
+      view,
+      tag: rest.join('/'),
+      path: '',
+      ref: query.ref || '',
+      query,
+    };
   }
 
   return { name: 'notFound', query };
 }
 
 /// 拼接仓库内路径的地址。
-export function projectPath(owner, repo, view = 'code', { path = '', ref = '' } = {}) {
+export function projectPath(
+  owner,
+  repo,
+  view = 'code',
+  { path = '', ref = '', tag = '', from = '', to = '', mergeBase = false } = {},
+) {
   const base = `/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
   if (view === 'code' && !path) {
     return ref ? `${base}?ref=${encodeURIComponent(ref)}` : base;
@@ -109,8 +164,25 @@ export function projectPath(owner, repo, view = 'code', { path = '', ref = '' } 
     const prefix = `${base}/-/${view}${suffix}`;
     return ref ? `${prefix}?ref=${encodeURIComponent(ref)}` : prefix;
   }
+  if (view === 'commit') {
+    const suffix = path ? `/${path.split('/').map(encodeURIComponent).join('/')}` : '';
+    const url = `${base}/-/commit${suffix}`;
+    return ref ? `${url}?ref=${encodeURIComponent(ref)}` : url;
+  }
+  if (view === 'compare') {
+    return `${base}/-/compare${queryString({
+      from,
+      to,
+      ref,
+      merge_base: mergeBase ? 'true' : '',
+    })}`;
+  }
   const prefix = view === 'code' ? base : `${base}/-/${view}`;
-  return ref ? `${prefix}?ref=${encodeURIComponent(ref)}` : prefix;
+  const tagged =
+    view === 'releases' && tag
+      ? `${prefix}/${tag.split('/').map(encodeURIComponent).join('/')}`
+      : prefix;
+  return ref ? `${tagged}?ref=${encodeURIComponent(ref)}` : tagged;
 }
 
 /// 监听浏览器前进/后退与站内链接点击。

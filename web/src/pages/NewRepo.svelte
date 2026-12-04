@@ -1,6 +1,7 @@
 <script>
   // 新建仓库页。
   import Icon from '../components/Icon.svelte';
+  import PageHeader from '../components/PageHeader.svelte';
   import { api } from '../lib/api.js';
   import { session } from '../lib/session.svelte.js';
   import { meta } from '../lib/meta.svelte.js';
@@ -40,26 +41,20 @@
   }
 </script>
 
-<main class="mx-auto max-w-[640px] px-4 py-8 sm:px-6">
-  <div class="rise">
-    <a href="/" class="mb-4 inline-flex items-center gap-1 text-[12.5px] text-ink-400 hover:text-ink-700">
-      <Icon name="chevron-left" size={13} />
-      返回项目列表
-    </a>
+<div>
+  <PageHeader title="新建项目" description="创建后会生成一个空的裸仓库，等待首次推送。" />
 
-    <h1 class="text-[22px] font-semibold tracking-tight">新建项目</h1>
-    <p class="mt-1 text-[13px] text-ink-500">创建后会生成一个空的裸仓库，等待首次推送。</p>
-
-    <form class="card mt-5 space-y-5 p-6" onsubmit={submit}>
+  <div class="max-w-[640px] px-5 py-6 sm:px-7">
+    <form class="space-y-5" onsubmit={submit}>
       <div>
         <label class="label" for="repo-name">项目名称</label>
-        <div class="flex items-center overflow-hidden rounded-lg border border-line-strong bg-surface focus-within:border-brand-500 focus-within:ring-3 focus-within:ring-brand-500/15">
+        <div class="flex items-center overflow-hidden rounded-md border border-line-strong bg-surface focus-within:border-brand-500 focus-within:ring-2 focus-within:ring-brand-500/15">
           <span class="shrink-0 border-r border-line bg-surface-muted px-3 py-2 text-[13px] text-ink-400">
             {session.user?.username || 'owner'} /
           </span>
           <input
             id="repo-name"
-            class="h-[36px] w-full border-0 bg-transparent px-3 text-[14px] outline-none"
+            class="h-[34px] w-full border-0 bg-transparent px-3 text-[13.5px] outline-none"
             bind:value={name}
             placeholder="my-project"
             autocomplete="off"
@@ -85,10 +80,10 @@
         <span class="label">可见性</span>
         <div class="grid gap-2 sm:grid-cols-2">
           <label
-            class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition
+            class="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition
               {visibility === 'private'
-                ? 'border-brand-400 bg-brand-50/50 ring-1 ring-brand-400'
-                : 'border-line-soft hover:border-line-hover'}"
+                ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500'
+                : 'border-line-strong hover:border-line-hover'}"
           >
             <input type="radio" class="mt-1 accent-brand-500" value="private" bind:group={visibility} onchange={() => (visibilityTouched = true)} />
             <span>
@@ -102,10 +97,10 @@
           </label>
 
           <label
-            class="flex cursor-pointer items-start gap-3 rounded-lg border p-3 transition
+            class="flex cursor-pointer items-start gap-3 rounded-md border p-3 transition
               {visibility === 'public'
-                ? 'border-brand-400 bg-brand-50/50 ring-1 ring-brand-400'
-                : 'border-line-soft hover:border-line-hover'}"
+                ? 'border-brand-500 bg-brand-50 ring-1 ring-brand-500'
+                : 'border-line-strong hover:border-line-hover'}"
           >
             <input type="radio" class="mt-1 accent-brand-500" value="public" bind:group={visibility} onchange={() => (visibilityTouched = true)} />
             <span>
@@ -132,4 +127,4 @@
       </div>
     </form>
   </div>
-</main>
+</div>

@@ -43,14 +43,14 @@ pub async fn info_refs(
         }
     };
 
-    let repository = match resolve_repository(
+    let (repository, _user) = match resolve_repository(
         &state,
         &headers,
         &owner,
         &repo_name,
         service == ServiceKind::ReceivePack,
     ) {
-        Ok(repository) => repository,
+        Ok(resolved) => resolved,
         Err(error) => return error.into_response(),
     };
 
@@ -68,8 +68,8 @@ pub async fn upload_pack(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let repository = match resolve_repository(&state, &headers, &owner, &repo_name, false) {
-        Ok(repository) => repository,
+    let (repository, _user) = match resolve_repository(&state, &headers, &owner, &repo_name, false) {
+        Ok(resolved) => resolved,
         Err(error) => return error.into_response(),
     };
 
@@ -95,12 +95,15 @@ pub async fn receive_pack(
     headers: HeaderMap,
     body: Bytes,
 ) -> Response {
-    let repository = match resolve_repository(&state, &headers, &owner, &repo_name, true) {
-        Ok(repository) => repository,
+    let (repository, pusher) = match resolve_repository(&state, &headers, &owner, &repo_name, true) {
+        Ok(resolved) => resolved,
         Err(error) => return error.into_response(),
     };
 
     let relative = relative_path(&repository);
+    // 推送前记录引用快照，成功后据此找出本次新增提交的作者邮箱。
+    let path = state.repos.repo_path(&repository);
+    let before = crate::git::GitBrowser::references_snapshot(&path).ok();
     let result = handlers::rpc_endpoint(
         &state.git_state,
         &relative,
@@ -112,10 +115,11 @@ pub async fn receive_pack(
 
     match result {
         Ok(response) => {
-            if response.status().is_success()
-                && let Err(error) = state.repos.mark_pushed(&repository)
-            {
-                tracing::warn!(error = %error, "推送后更新时间戳失败");
+            if response.status().is_success() {
+                bind_pushed_emails(&state, pusher.as_ref(), &path, before.as_ref());
+                if let Err(error) = state.repos.mark_pushed(&repository) {
+                    tracing::warn!(error = %error, "推送后更新时间戳失败");
+                }
             }
             response.into_response()
         }
@@ -123,14 +127,14 @@ pub async fn receive_pack(
     }
 }
 
-/// 解析并鉴权仓库。
+/// 解析并鉴权仓库，写入时必须返回推送者。
 fn resolve_repository(
     state: &AppState,
     headers: &HeaderMap,
     owner: &str,
     repo_name: &str,
     write: bool,
-) -> Result<Repository, AppError> {
+) -> Result<(Repository, Option<User>), AppError> {
     let name = repo_name.strip_suffix(".git").unwrap_or(repo_name);
     let repository = state.repos.find(owner, name)?;
     let user = authenticate_git_user(state, headers)?;
@@ -138,14 +142,44 @@ fn resolve_repository(
     if write {
         let user = user.ok_or(AppError::Unauthorized)?;
         return match state.repos.can_write(&repository, &user) {
-            true => Ok(repository),
+            true => Ok((repository, Some(user))),
             false => Err(AppError::Forbidden),
         };
     }
 
     match state.repos.can_read(&repository, user.as_ref()) {
-        true => Ok(repository),
+        true => Ok((repository, user)),
         false => Err(AppError::Unauthorized),
+    }
+}
+
+/// 将本次推送新增提交的作者邮箱绑定到推送者。
+///
+/// 属于尽力而为的后台补充，任何失败只记录日志，不影响推送结果。
+fn bind_pushed_emails(
+    state: &AppState,
+    pusher: Option<&User>,
+    path: &std::path::Path,
+    before: Option<&std::collections::HashMap<String, gix::ObjectId>>,
+) {
+    let Some((user, before)) = pusher.zip(before) else {
+        return;
+    };
+
+    let emails = match crate::git::GitBrowser::added_author_emails(path, before, 20) {
+        Ok(emails) => emails,
+        Err(error) => {
+            tracing::warn!(%error, "推送新增提交解析失败");
+            return;
+        }
+    };
+
+    match state.auth.bind_push_emails(user, &emails, 5) {
+        Ok(bound) if bound > 0 => {
+            tracing::info!(user = %user.username, bound, "推送邮箱已自动绑定");
+        }
+        Ok(_) => {}
+        Err(error) => tracing::warn!(%error, user = %user.username, "推送邮箱自动绑定失败"),
     }
 }
 

@@ -13,7 +13,11 @@ use russh::{
 };
 use tokio::{io::AsyncWriteExt, net::TcpListener};
 
-use crate::{config::Config, models::Repository, state::AppState};
+use crate::{
+    config::Config,
+    models::{Repository, User},
+    state::AppState,
+};
 
 /// 读取或生成 SSH 主机密钥。
 pub fn load_or_create_host_key(config: &Config) -> Result<PrivateKey, Box<dyn std::error::Error>> {
@@ -167,7 +171,7 @@ impl server::Handler for SshHandler {
             return Ok(());
         };
 
-        let (service, repository) = match self.authorize(&command) {
+        let (service, repository, user) = match self.authorize(&command) {
             Ok(target) => target,
             Err(message) => {
                 tracing::info!(
@@ -196,7 +200,7 @@ impl server::Handler for SshHandler {
         tokio::spawn(async move {
             let result = match service {
                 Service::UploadPack => run_upload_pack(channel, state, repository).await,
-                Service::ReceivePack => run_receive_pack(channel, state, repository).await,
+                Service::ReceivePack => run_receive_pack(channel, state, repository, user).await,
             };
 
             if let Err(error) = result {
@@ -210,7 +214,7 @@ impl server::Handler for SshHandler {
 
 impl SshHandler {
     /// 解析命令并校验用户与仓库权限。
-    fn authorize(&mut self, command: &str) -> Result<(Service, Repository), String> {
+    fn authorize(&mut self, command: &str) -> Result<(Service, Repository, User), String> {
         let (service, raw_path) = parse_command(command)
             .ok_or_else(|| "仅支持 git-upload-pack 与 git-receive-pack".to_string())?;
 
@@ -247,7 +251,7 @@ impl SshHandler {
             }
         }
 
-        Ok((service, repository))
+        Ok((service, repository, user))
     }
 }
 
@@ -417,9 +421,12 @@ async fn run_receive_pack(
     channel: Channel<Msg>,
     state: AppState,
     repository: Repository,
+    pusher: User,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let path = state.repos.repo_path(&repository);
-    let backend = GitBackend::new(path);
+    let backend = GitBackend::new(path.clone());
+    // 推送前记录引用快照，成功后据此找出本次新增提交的作者邮箱。
+    let before = crate::git::GitBrowser::references_snapshot(&path).ok();
 
     let advertisement = backend.advertise_receive_refs()?;
     let (mut read_half, write_half) = channel.split();
@@ -450,6 +457,21 @@ async fn run_receive_pack(
     write_half.eof().await?;
     write_half.exit_status(0).await?;
     write_half.close().await?;
+
+    if let Some(before) = before.as_ref() {
+        match crate::git::GitBrowser::added_author_emails(&path, before, 20) {
+            Ok(emails) => match state.auth.bind_push_emails(&pusher, &emails, 5) {
+                Ok(bound) if bound > 0 => {
+                    tracing::info!(user = %pusher.username, bound, "推送邮箱已自动绑定");
+                }
+                Ok(_) => {}
+                Err(error) => {
+                    tracing::warn!(%error, user = %pusher.username, "推送邮箱自动绑定失败");
+                }
+            },
+            Err(error) => tracing::warn!(%error, "推送新增提交解析失败"),
+        }
+    }
 
     if let Err(error) = state.repos.mark_pushed(&repository) {
         tracing::warn!(%error, "推送后更新时间戳失败");

@@ -5,20 +5,26 @@
 
 pub mod audit_store;
 pub mod avatar_store;
+pub mod release_store;
+pub mod repo_logo_store;
 pub mod repository_store;
 pub mod session_store;
 pub mod settings_store;
 pub mod ssh_key_store;
 pub mod token_store;
+pub mod user_email_store;
 pub mod user_store;
 
 pub use audit_store::AuditStore;
 pub use avatar_store::AvatarStore;
+pub use release_store::ReleaseStore;
+pub use repo_logo_store::RepoLogoStore;
 pub use repository_store::RepositoryStore;
 pub use session_store::SessionStore;
 pub use settings_store::SettingsStore;
 pub use ssh_key_store::SshKeyStore;
 pub use token_store::TokenStore;
+pub use user_email_store::UserEmailStore;
 pub use user_store::UserStore;
 
 use nodblite::query::Filter;

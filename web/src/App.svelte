@@ -1,6 +1,6 @@
 <script>
-  // 应用根组件：路由分发与登录守卫。
-  import TopBar from './components/TopBar.svelte';
+  // 应用根组件：路由分发、登录守卫与外壳选择。
+  import AppShell from './components/AppShell.svelte';
   import Home from './pages/Home.svelte';
   import Login from './pages/Login.svelte';
   import Register from './pages/Register.svelte';
@@ -18,6 +18,9 @@
   // 当前路由描述。
   const route = $derived(parseRoute(router.path));
 
+  // 认证页使用独立的居中布局，不渲染侧栏与内容面板。
+  const isAuthPage = $derived(['login', 'register'].includes(route.name));
+
   // 需要登录的页面。
   const authPages = ['new', 'tokens', 'admin', 'profile'];
 
@@ -32,36 +35,44 @@
       return;
     }
 
-    if (['login', 'register'].includes(route.name) && session.user) {
+    if (isAuthPage && session.user) {
       replace('/');
     }
   });
 </script>
 
-<TopBar />
-
-{#if route.name === 'home'}
-  <Home />
-{:else if route.name === 'login'}
-  <Login />
-{:else if route.name === 'register'}
-  <Register />
-{:else if route.name === 'new'}
-  {#if session.user}<NewRepo />{/if}
-{:else if route.name === 'tokens'}
-  {#if session.user}<Tokens />{/if}
-{:else if route.name === 'admin'}
-  {#if session.user?.is_admin}<Admin />{:else if !session.loading}<NotFound />{/if}
-{:else if route.name === 'profile'}
-  {#if session.user}<Profile />{/if}
-{:else if route.name === 'project'}
-  <Project
-    owner={route.owner}
-    repo={route.repo}
-    view={route.view}
-    path={route.path}
-    ref={route.ref}
-  />
+{#if isAuthPage}
+  {#if route.name === 'login'}
+    <Login />
+  {:else}
+    <Register />
+  {/if}
 {:else}
-  <NotFound />
+  <AppShell {route}>
+    {#if route.name === 'home'}
+      <Home />
+    {:else if route.name === 'new'}
+      {#if session.user}<NewRepo />{/if}
+    {:else if route.name === 'tokens'}
+      {#if session.user}<Tokens />{/if}
+    {:else if route.name === 'admin'}
+      {#if session.user?.is_admin}<Admin />{:else if !session.loading}<NotFound />{/if}
+    {:else if route.name === 'profile'}
+      {#if session.user}<Profile />{/if}
+    {:else if route.name === 'project'}
+      <Project
+        owner={route.owner}
+        repo={route.repo}
+        view={route.view}
+        path={route.path}
+        ref={route.ref}
+        tag={route.tag || ''}
+        from={route.from || ''}
+        to={route.to || ''}
+        mergeBase={Boolean(route.mergeBase)}
+      />
+    {:else}
+      <NotFound />
+    {/if}
+  </AppShell>
 {/if}

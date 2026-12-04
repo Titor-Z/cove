@@ -12,6 +12,34 @@ pub fn now_plus_days_rfc3339(days: i64) -> String {
     (Utc::now() + Duration::days(days)).to_rfc3339()
 }
 
+/// 归一化邮箱：去除首尾空白并转小写。
+///
+/// 提交作者邮箱与账号绑定邮箱统一走该函数，避免大小写差异导致无法关联。
+pub fn normalize_email(email: &str) -> String {
+    email.trim().to_ascii_lowercase()
+}
+
+/// 判断邮箱是否具备基本的 `本地名@域名` 结构。
+///
+/// 仅拦截明显非法输入，真实可达性交由邮件服务验证。
+pub fn is_valid_email(email: &str) -> bool {
+    if email.is_empty() || email.len() > 254 || email.contains(char::is_whitespace) {
+        return false;
+    }
+
+    match email.split_once('@') {
+        Some((local, domain)) => {
+            !local.is_empty()
+                && !domain.is_empty()
+                && !domain.contains('@')
+                && domain.contains('.')
+                && !domain.starts_with('.')
+                && !domain.ends_with('.')
+        }
+        None => false,
+    }
+}
+
 /// 判断 RFC3339 时间字符串是否已过期。
 ///
 /// 无法解析的时间视为已过期，避免无效会话长期有效。

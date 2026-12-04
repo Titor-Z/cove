@@ -1,8 +1,10 @@
 <script>
-  // 访问令牌管理页。
+  // 令牌管理页：HTTPS 访问令牌与 SSH 公钥。
   import Icon from '../components/Icon.svelte';
+  import PageHeader from '../components/PageHeader.svelte';
   import CopyButton from '../components/CopyButton.svelte';
   import Modal from '../components/Modal.svelte';
+  import SshKeyPanel from '../components/SshKeyPanel.svelte';
   import { api } from '../lib/api.js';
   import { onMount } from 'svelte';
   import { relativeTime } from '../lib/format.js';
@@ -15,6 +17,17 @@
   let created = $state(null);
   let pendingDelete = $state(null);
   let deleting = $state(false);
+  // 新建令牌弹窗开关。
+  let formOpen = $state(false);
+
+  // 页面分区：访问令牌与 SSH 公钥。
+  const TABS = [
+    { id: 'token', label: '访问令牌' },
+    { id: 'ssh', label: 'SSH 公钥' },
+  ];
+
+  // 当前分区。
+  let tab = $state('token');
 
   /// 加载 Token 列表。
   async function load() {
@@ -38,6 +51,7 @@
       const data = await api.createToken({ name });
       created = data;
       name = '';
+      formOpen = false;
       await load();
     } catch (cause) {
       error = cause.message;
@@ -65,21 +79,41 @@
   onMount(load);
 </script>
 
-<main class="mx-auto max-w-[760px] px-4 py-8 sm:px-6">
-  <div class="rise">
-    <h1 class="text-[22px] font-semibold tracking-tight">访问令牌</h1>
-    <p class="mt-1 text-[13px] text-ink-500">
-      Git 推送时使用用户名与令牌作为密码。令牌只在创建时显示一次。
-    </p>
+<div>
+  <PageHeader
+    title="令牌"
+    description="HTTPS 使用访问令牌，SSH 使用公钥；公钥与令牌都可以随时撤销。"
+  />
+
+  <div class="border-b border-line-soft px-5 sm:px-7">
+    <nav class="-mb-px flex gap-1" aria-label="令牌分区">
+      {#each TABS as item (item.id)}
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === item.id}
+          class="border-b-2 px-3 py-2.5 text-[13px] transition-colors {tab === item.id
+            ? 'border-brand-500 font-medium text-brand-700'
+            : 'border-transparent text-ink-500 hover:text-ink-800'}"
+          onclick={() => (tab = item.id)}
+        >
+          {item.label}
+        </button>
+      {/each}
+    </nav>
+  </div>
+
+  <div class="max-w-[860px] px-5 py-6 sm:px-7">
+    {#if tab === 'token'}
 
     {#if created}
-      <section class="mt-5 overflow-hidden rounded-xl border border-warning-line bg-warning-soft">
+      <section class="mb-4 overflow-hidden rounded-lg border border-warning-line bg-warning-soft">
         <div class="flex items-center gap-2 border-b border-warning-line px-4 py-2.5 text-[12.5px] font-medium text-warning-strong">
           <Icon name="warning" size={14} />
           请立即保存，此令牌不会再次显示
         </div>
         <div class="flex flex-wrap items-center gap-2 px-4 py-3">
-          <code class="min-w-0 flex-1 break-all rounded-lg bg-surface px-3 py-2 font-mono text-[12.5px] text-ink-800">
+          <code class="min-w-0 flex-1 break-all rounded-md bg-surface px-3 py-2 font-mono text-[12.5px] text-ink-800">
             {created.plain_text}
           </code>
           <CopyButton value={created.plain_text} label="复制令牌" />
@@ -90,50 +124,39 @@
       </section>
     {/if}
 
-    <section class="card mt-5 overflow-hidden">
-      <div class="border-b border-line-soft px-5 py-3">
-        <h2 class="text-[14px] font-semibold">新建令牌</h2>
-      </div>
-      <form class="flex flex-col gap-2 px-5 py-4 sm:flex-row" onsubmit={create}>
-        <input
-          class="input flex-1"
-          bind:value={name}
-          placeholder="令牌名称，例如 laptop"
-          maxlength="64"
-          required
-          aria-label="令牌名称"
-        />
-        <button type="submit" class="btn btn-primary shrink-0" disabled={creating}>
-          <Icon name="plus" size={14} />
-          {creating ? '创建中…' : '创建'}
+    <section class="overflow-hidden rounded-lg border border-line-soft">
+      <div class="flex items-center justify-between border-b border-line-soft bg-surface-muted px-4 py-2.5">
+        <div class="flex items-center gap-2">
+          <h2 class="text-[13px] font-semibold">访问令牌</h2>
+          {#if !loading}<span class="text-[12px] text-ink-400">{tokens.length} 个</span>{/if}
+        </div>
+        <button
+          type="button"
+          class="btn btn-secondary btn-sm"
+          onclick={() => ((name = ''), (error = ''), (formOpen = true))}
+        >
+          <Icon name="plus" size={13} /> 新建
         </button>
-      </form>
-    </section>
-
-    <section class="card mt-4 overflow-hidden">
-      <div class="flex items-center justify-between border-b border-line-soft px-5 py-3">
-        <h2 class="text-[14px] font-semibold">已有令牌</h2>
-        {#if !loading}<span class="text-[12px] text-ink-400">{tokens.length} 个</span>{/if}
       </div>
 
       {#if error}
-        <p class="border-b border-danger-line bg-danger-soft px-5 py-2 text-[12.5px] text-danger">{error}</p>
+        <p class="border-b border-danger-line bg-danger-soft px-4 py-2 text-[12.5px] text-danger">{error}</p>
       {/if}
 
       {#if loading}
         <div class="divide-y divide-line-faint">
           {#each Array(2) as _, index (index)}
-            <div class="flex items-center gap-3 px-5 py-3.5">
+            <div class="flex items-center gap-3 px-4 py-3">
               <div class="h-4 w-40 animate-pulse rounded bg-surface-strong"></div>
             </div>
           {/each}
         </div>
       {:else if tokens.length === 0}
-        <div class="px-5 py-10 text-center text-[13px] text-ink-400">还没有令牌</div>
+        <div class="px-4 py-10 text-center text-[13px] text-ink-400">还没有令牌</div>
       {:else}
         <div class="divide-y divide-line-faint">
           {#each tokens as token (token.id)}
-            <div class="flex flex-wrap items-center gap-3 px-5 py-3.5">
+            <div class="flex flex-wrap items-center gap-3 px-4 py-3">
               <Icon name="key" size={15} class="text-ink-400" />
               <div class="min-w-0 flex-1">
                 <p class="truncate text-[13px] font-medium">{token.name}</p>
@@ -156,8 +179,39 @@
         </div>
       {/if}
     </section>
+    {:else}
+      <SshKeyPanel />
+    {/if}
   </div>
-</main>
+</div>
+
+<Modal open={formOpen} title="新建访问令牌" onclose={() => (formOpen = false)}>
+  <form class="space-y-4" onsubmit={create}>
+    <div>
+      <label class="label" for="token-name">名称</label>
+      <input
+        id="token-name"
+        class="input"
+        bind:value={name}
+        placeholder="例如：MacBook"
+        maxlength="64"
+        required
+      />
+      <p class="mt-1.5 text-[11px] text-ink-400">
+        令牌只在创建时显示一次，Git 推送时作为密码使用。
+      </p>
+    </div>
+    {#if error}
+      <p class="rounded-md bg-danger-soft px-3 py-2 text-[12px] text-danger">{error}</p>
+    {/if}
+    <div class="flex justify-end gap-2">
+      <button type="button" class="btn btn-ghost" onclick={() => (formOpen = false)}>取消</button>
+      <button type="submit" class="btn btn-primary" disabled={creating || !name.trim()}>
+        {creating ? '创建中…' : '创建'}
+      </button>
+    </div>
+  </form>
+</Modal>
 
 <Modal open={Boolean(pendingDelete)} title="删除令牌" onclose={() => (pendingDelete = null)}>
   <div class="space-y-4">

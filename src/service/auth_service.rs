@@ -15,12 +15,15 @@ use crate::{
     error::AppError,
     models::{
         ApiToken, Avatar, AvatarImage, AvatarUpdate, Session, SshKey, SshKeyView, Theme, User,
-        UserView,
+        UserEmail, UserEmailView, UserView,
     },
     security::{PasswordCrypto, TokenCrypto},
-    store::{AvatarStore, SessionStore, SettingsStore, SshKeyStore, TokenStore, UserStore},
-    util::{is_expired, now_plus_days_rfc3339, now_rfc3339},
+    store::{AvatarStore, SessionStore, SettingsStore, SshKeyStore, TokenStore, UserEmailStore, UserStore},
+    util::{is_expired, is_valid_email, normalize_email, now_plus_days_rfc3339, now_rfc3339},
 };
+
+/// 单个账号最多绑定的提交邮箱数量。
+const MAX_EMAILS_PER_USER: usize = 10;
 
 /// 认证服务。
 pub struct AuthService {
@@ -36,6 +39,8 @@ pub struct AuthService {
     avatars: Arc<AvatarStore>,
     /// SSH 公钥数据访问。
     ssh_keys: Arc<SshKeyStore>,
+    /// 提交邮箱数据访问。
+    emails: Arc<UserEmailStore>,
     /// 运行配置。
     config: Arc<Config>,
 }
@@ -49,6 +54,7 @@ impl AuthService {
         settings: Arc<SettingsStore>,
         avatars: Arc<AvatarStore>,
         ssh_keys: Arc<SshKeyStore>,
+        emails: Arc<UserEmailStore>,
         config: Arc<Config>,
     ) -> Self {
         Self {
@@ -58,6 +64,7 @@ impl AuthService {
             settings,
             avatars,
             ssh_keys,
+            emails,
             config,
         }
     }
@@ -84,6 +91,17 @@ impl AuthService {
             return Err(AppError::Conflict(format!("用户名 {normalized} 已被占用")));
         }
 
+        // 邮箱统一小写归一；已被其他账号绑定则拒绝注册。
+        let email = email
+            .as_deref()
+            .map(normalize_email)
+            .filter(|email| !email.is_empty());
+        if let Some(email) = email.as_deref()
+            && self.emails.find_by_email(email)?.is_some()
+        {
+            return Err(AppError::Conflict(format!("邮箱 {email} 已被占用")));
+        }
+
         let user = User {
             id: nodblite::document::ObjectId::generate(),
             username: normalized,
@@ -96,6 +114,17 @@ impl AuthService {
             created_at: now_rfc3339(),
         };
         self.users.insert(&user)?;
+
+        // 注册邮箱默认作为主邮箱。
+        if let Some(email) = user.email.as_deref() {
+            self.emails.insert(&UserEmail {
+                id: nodblite::document::ObjectId::generate(),
+                user_id: user.id.clone(),
+                email: email.to_string(),
+                is_primary: true,
+                created_at: user.created_at.clone(),
+            })?;
+        }
 
         let session_id = self.create_session(&user.id)?;
         Ok((user, session_id))
@@ -221,6 +250,100 @@ impl AuthService {
             .ok_or_else(|| AppError::NotFound("用户不存在".to_string()))
     }
 
+    /// 列出当前用户绑定的提交邮箱。
+    pub fn list_emails(&self, user: &User) -> Result<Vec<UserEmailView>, AppError> {
+        Ok(self
+            .emails
+            .list_for_user(&user.id)?
+            .into_iter()
+            .map(|item| item.view())
+            .collect())
+    }
+
+    /// 新增提交邮箱，首个邮箱自动成为主邮箱。
+    pub fn add_email(&self, user: &User, raw: &str) -> Result<UserEmailView, AppError> {
+        let email = normalize_email(raw);
+        if !is_valid_email(&email) {
+            return Err(AppError::BadRequest("邮箱格式不正确".to_string()));
+        }
+        if self.emails.find_by_email(&email)?.is_some() {
+            return Err(AppError::Conflict(format!("邮箱 {email} 已被占用")));
+        }
+
+        let count = self.emails.count_for_user(&user.id)?;
+        if count >= MAX_EMAILS_PER_USER {
+            return Err(AppError::BadRequest(format!(
+                "最多绑定 {MAX_EMAILS_PER_USER} 个邮箱"
+            )));
+        }
+
+        // 首个邮箱补为主邮箱，并同步对外展示的 users.email。
+        let is_primary = count == 0;
+        let binding = UserEmail {
+            id: nodblite::document::ObjectId::generate(),
+            user_id: user.id.clone(),
+            email: email.clone(),
+            is_primary,
+            created_at: now_rfc3339(),
+        };
+        self.emails.insert(&binding)?;
+
+        if is_primary {
+            self.sync_primary_email(&user.id, &email)?;
+        }
+
+        Ok(binding.view())
+    }
+
+    /// 删除非主邮箱。
+    pub fn delete_email(&self, user: &User, id: &str) -> Result<(), AppError> {
+        let target = self
+            .emails
+            .list_for_user(&user.id)?
+            .into_iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| AppError::NotFound("邮箱不存在".to_string()))?;
+
+        if target.is_primary {
+            return Err(AppError::BadRequest(
+                "请先将其他邮箱设为主邮箱".to_string(),
+            ));
+        }
+
+        self.emails.delete_for_user(id, &user.id)?;
+        Ok(())
+    }
+
+    /// 设置主邮箱，并同步 users.email。
+    pub fn set_primary_email(&self, user: &User, id: &str) -> Result<UserView, AppError> {
+        let emails = self.emails.list_for_user(&user.id)?;
+        let target = emails
+            .iter()
+            .find(|item| item.id == id)
+            .ok_or_else(|| AppError::NotFound("邮箱不存在".to_string()))?;
+
+        for item in &emails {
+            if item.is_primary && item.id != target.id {
+                self.emails.update_primary(&item.id, false)?;
+            }
+        }
+        self.emails.update_primary(&target.id, true)?;
+        self.sync_primary_email(&user.id, &target.email)?;
+
+        self.users
+            .find_by_id(&user.id)?
+            .map(|user| user.view())
+            .ok_or_else(|| AppError::NotFound("用户不存在".to_string()))
+    }
+
+    /// 把主邮箱写入用户文档，供现有展示与检索复用。
+    fn sync_primary_email(&self, user_id: &str, email: &str) -> Result<(), AppError> {
+        let update = Update::from_value(&json!({ "$set": { "email": email } }))
+            .map_err(|error| AppError::Internal(format!("邮箱更新解析失败: {error}")))?;
+        self.users.update_by_id(user_id, &update)?;
+        Ok(())
+    }
+
     /// 按用户名读取上传头像图片。
     pub fn avatar_image(&self, username: &str) -> Result<Option<AvatarImage>, AppError> {
         let normalized = username.trim().to_ascii_lowercase();
@@ -230,6 +353,43 @@ impl AuthService {
         };
 
         self.avatars.find_by_user(&user.id)
+    }
+
+    /// 把推送新增提交中的作者邮箱绑定到推送者。
+    ///
+    /// 已被其他账号绑定的邮箱跳过，写入冲突也只告警，不影响推送结果。
+    /// 返回本次新绑定的数量。
+    pub fn bind_push_emails(
+        &self,
+        user: &User,
+        emails: &[String],
+        limit: usize,
+    ) -> Result<usize, AppError> {
+        let mut bound = 0;
+        for raw in emails {
+            if bound >= limit {
+                break;
+            }
+
+            let email = normalize_email(raw);
+            if email.is_empty() || self.emails.find_by_email(&email)?.is_some() {
+                continue;
+            }
+
+            let binding = UserEmail {
+                id: nodblite::document::ObjectId::generate(),
+                user_id: user.id.clone(),
+                email,
+                is_primary: false,
+                created_at: now_rfc3339(),
+            };
+            match self.emails.insert(&binding) {
+                Ok(()) => bound += 1,
+                Err(error) => tracing::warn!(%error, user = %user.username, "推送邮箱自动绑定失败"),
+            }
+        }
+
+        Ok(bound)
     }
 
     /// 更新当前用户的界面主题偏好。

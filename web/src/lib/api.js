@@ -57,6 +57,9 @@ function withQuery(path, query) {
   return `${path}?${search.toString()}`;
 }
 
+// 标签等可能包含斜杠的路径片段编码，逐段处理以保留层级。
+const encodePath = (value) => String(value).split('/').map(encodeURIComponent).join('/');
+
 // 仓库路径片段编码。
 const repoBase = (owner, repo) =>
   `/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
@@ -88,6 +91,23 @@ export const api = {
   deleteSshKey: (id) =>
     request(`/api/profile/ssh-keys/${encodeURIComponent(id)}`, { method: 'DELETE' }),
 
+  /// 提交邮箱列表。
+  listEmails: (signal) => request('/api/profile/emails', { signal }),
+
+  /// 新增提交邮箱。
+  addEmail: (payload) => request('/api/profile/emails', { method: 'POST', body: payload }),
+
+  /// 删除提交邮箱。
+  deleteEmail: (id) =>
+    request(`/api/profile/emails/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  /// 设为主邮箱。
+  setPrimaryEmail: (id) =>
+    request(`/api/profile/emails/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: { is_primary: true },
+    }),
+
   /// 注册。
   register: (payload) => request('/api/auth/register', { method: 'POST', body: payload }),
 
@@ -106,9 +126,16 @@ export const api = {
   /// 仓库详情。
   getRepo: (owner, repo, signal) => request(repoBase(owner, repo), { signal }),
 
-  /// 更新仓库描述与可见性。
+  /// 更新仓库名称、描述、LOGO、主页、主题与可见性。
   updateRepo: (owner, repo, payload) =>
     request(repoBase(owner, repo), { method: 'PATCH', body: payload }),
+
+  /// 上传项目 LOGO，成功后仓库的 logo_url 指向本站地址。
+  uploadRepoLogo: (owner, repo, dataUrl) =>
+    request(`${repoBase(owner, repo)}/logo`, {
+      method: 'POST',
+      body: { data_url: dataUrl },
+    }),
 
   /// 删除仓库。
   deleteRepo: (owner, repo) =>
@@ -116,6 +143,44 @@ export const api = {
 
   /// 分支列表。
   branches: (owner, repo, signal) => request(`${repoBase(owner, repo)}/branches`, { signal }),
+
+  /// 标签列表。
+  tags: (owner, repo, signal) => request(`${repoBase(owner, repo)}/tags`, { signal }),
+
+  /// 发行列表。
+  releases: (owner, repo, signal) =>
+    request(`${repoBase(owner, repo)}/releases`, { signal }),
+
+  /// 单个发行。
+  release: (owner, repo, tag, signal) =>
+    request(`${repoBase(owner, repo)}/releases/${encodePath(tag)}`, { signal }),
+
+  /// 创建发行。
+  createRelease: (owner, repo, payload) =>
+    request(`${repoBase(owner, repo)}/releases`, { method: 'POST', body: payload }),
+
+  /// 更新发行。
+  updateRelease: (owner, repo, tag, payload) =>
+    request(`${repoBase(owner, repo)}/releases/${encodePath(tag)}`, {
+      method: 'PATCH',
+      body: payload,
+    }),
+
+  /// 删除发行。
+  deleteRelease: (owner, repo, tag) =>
+    request(`${repoBase(owner, repo)}/releases/${encodePath(tag)}`, { method: 'DELETE' }),
+
+  /// 贡献者列表。
+  contributors: (owner, repo, { ref } = {}, signal) =>
+    request(withQuery(`${repoBase(owner, repo)}/contributors`, { ref }), { signal }),
+
+  /// 语言占比。
+  languages: (owner, repo, { ref } = {}, signal) =>
+    request(withQuery(`${repoBase(owner, repo)}/languages`, { ref }), { signal }),
+
+  /// 按路径关键字搜索文件。
+  searchFiles: (owner, repo, { ref, q, limit = 20 } = {}, signal) =>
+    request(withQuery(`${repoBase(owner, repo)}/files`, { ref, q, limit }), { signal }),
 
   /// 提交列表。
   commits: (owner, repo, { ref, skip = 0, limit = 30 } = {}, signal) =>
@@ -134,6 +199,26 @@ export const api = {
   /// README。
   readme: (owner, repo, { ref } = {}, signal) =>
     request(withQuery(`${repoBase(owner, repo)}/readme`, { ref }), { signal }),
+
+  /// 单个提交的改动。
+  commitDiff: (owner, repo, { ref, context, path, hunks } = {}, signal) =>
+    request(withQuery(`${repoBase(owner, repo)}/commit-diff`, { ref, context, path, hunks }), {
+      signal,
+    }),
+
+  /// 两个提交之间的改动。
+  compare: (owner, repo, { from, to, context, path, hunks, mergeBase } = {}, signal) =>
+    request(
+      withQuery(`${repoBase(owner, repo)}/compare`, {
+        from,
+        to,
+        context,
+        path,
+        hunks,
+        merge_base: mergeBase ? true : undefined,
+      }),
+      { signal },
+    ),
 
   /// Token 列表。
   listTokens: (signal) => request('/api/tokens', { signal }),
