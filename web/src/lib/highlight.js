@@ -1,5 +1,6 @@
 // 代码高亮。
-// Shiki 引擎、语法与主题全部按需加载，代码区背景固定为暗色，因此只使用暗色主题。
+// Shiki 引擎、语法与主题全部按需加载，同时加载 github-light 与 github-dark 两套主题。
+// token 只输出 CSS 自定义属性，由 data-theme 选择生效配色，切换主题不需要重新高亮。
 // 引擎使用纯 JavaScript 正则实现，不依赖 wasm，避免 oniguruma 内联包在部分浏览器上
 // 因缺少 DecompressionStream 与 ReadableStream.bytes 而整体失效。
 
@@ -88,13 +89,12 @@ const EXTENSIONS = {
   kts: 'kotlin',
 };
 
-/// 把字重枚举转为 CSS 声明，Shiki 以位标记表示斜体、粗体与下划线。
-function fontStyleOf(value) {
-  const parts = [];
-  if (value & 1) parts.push('font-style:italic');
-  if (value & 2) parts.push('font-weight:bold');
-  if (value & 4) parts.push('text-decoration:underline');
-  return parts;
+/// 把 token 样式转为 CSS 自定义属性：默认主题色改名为 `--shiki-light`，
+/// `--shiki-dark` 与字体样式原样保留，实际生效值由样式表按主题选择。
+function themeStyleOf(htmlStyle) {
+  return Object.entries(htmlStyle ?? {})
+    .map(([key, value]) => `${key === 'color' ? '--shiki-light' : key}:${value}`)
+    .join(';');
 }
 
 /// 从文件名推断语言标识，未知时返回空串。
@@ -115,7 +115,10 @@ function getHighlighter() {
     ]);
 
     return createHighlighterCore({
-      themes: [import('shiki/themes/github-dark.mjs')],
+      themes: [
+        import('shiki/themes/github-light.mjs'),
+        import('shiki/themes/github-dark.mjs'),
+      ],
       langs: [],
       // forgiving 跳过 JavaScript 正则不支持的模式，保证语法包能加载完成。
       engine: createJavaScriptRegexEngine({ forgiving: true }),
@@ -173,13 +176,13 @@ export async function highlightLinesByLang(code, language) {
 
     const { tokens } = highlighter.codeToTokens(code, {
       lang: language,
-      theme: 'github-dark',
+      themes: { light: 'github-light', dark: 'github-dark' },
     });
 
     return tokens.map((line) =>
       line.map((token) => ({
         text: token.content,
-        style: [`color:${token.color}`, ...fontStyleOf(token.fontStyle ?? 0)].join(';'),
+        style: themeStyleOf(token.htmlStyle),
       })),
     );
   } catch (cause) {

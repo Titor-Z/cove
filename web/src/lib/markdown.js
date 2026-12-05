@@ -80,6 +80,7 @@ async function highlightCodeBlocks(container) {
         if (lineIndex > 0) block.append('\n');
         for (const token of line) {
           const span = document.createElement('span');
+          span.className = 'tok';
           span.setAttribute('style', token.style);
           span.textContent = token.text;
           block.append(span);

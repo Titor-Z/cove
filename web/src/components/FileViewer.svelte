@@ -132,7 +132,7 @@
       {#if loading}
         <div class="space-y-2.5 bg-code px-6 py-5">
           {#each Array(10) as _, index (index)}
-            <div class="h-3 animate-pulse rounded bg-white/10" style="width:{30 + ((index * 17) % 60)}%"></div>
+            <div class="h-3 animate-pulse rounded bg-surface-inset" style="width:{30 + ((index * 17) % 60)}%"></div>
           {/each}
         </div>
       {:else if blob?.is_binary}
@@ -150,10 +150,10 @@
         <div class="overflow-auto bg-code">
           <div class="min-w-full py-3 font-mono text-[12.5px] leading-[1.65] text-code-text">
             {#each tokens ?? lines as line, index (index)}
-              <div class="grid grid-cols-[3.5rem_1fr] hover:bg-white/5">
+              <div class="grid grid-cols-[3.5rem_1fr] hover:bg-surface-inset">
                 <span class="select-none pr-3 text-right text-code-muted">{index + 1}</span>
                 <span class="whitespace-pre pr-6"
-                  >{#if tokens}{#each line as token}<span style={token.style}>{token.text}</span
+                  >{#if tokens}{#each line as token}<span class="tok" style={token.style}>{token.text}</span
                       >{/each}{:else}{line || ' '}{/if}</span
                 >
               </div>

@@ -85,6 +85,8 @@
 | TDCF054931DCAB4FDFA645C4EE4AEB5BBB | 仓库主页与主题字段 | 仓库模型新增主页地址与主题标签，更新接口与设置页支持录入与校验 | TL20261205T003000 |
 | TDDA4682AC5BC8466F89B7CFA35192BB63 | 左侧导航收起 | 桌面端侧栏支持 248 像素展开态与 64 像素图标收起态，状态本地持久化，右侧面板间距同步 | TL20261204T222342 |
 | TDBD5193D339C44C9BA33C66ECD187D5FD | 增量推送 thin pack 修复 | 本地补丁版 gitserver-core 向 gix-pack 传入仓库解析 ref-delta 基对象，修复增量推送 HTTP 400 | TL20261205T032147 |
+| TD4F2A9C617B3D4E589A12C4D93E7B10AF | 语法高亮双主题令牌 | 高亮同时加载 `github-light` 与 `github-dark`，token 改为内联 `--shiki-light` 与 `--shiki-dark` 两个自定义属性，由 `data-theme` 选择生效值，修复亮色模式下改动视图浅底浅字 | TL20261205T200243 |
+| TD9C1E4B275D8A4F36B2C76E9D40A5F813 | 代码区跟随主题 | `--color-code`、`--color-code-text`、`--color-code-muted` 改为明暗两套，文件查看页、README 与发行说明代码块、设置页推送命令统一跟随主题，深色专用的白色叠加层替换为语义令牌 | TL20261205T200243 |
 
 ---
 
@@ -126,6 +128,7 @@
 | TL20261205T023523 | 目录条目与分栏溢出修正 |
 | TL20261205T024114 | 高亮生效范围核查与 Markdown 代码块着色 |
 | TL20261205T032147 | 增量推送 thin pack 修复 |
+| TL20261205T200243 | 亮色模式下的代码配色缺陷 |
 
 ---
 
@@ -170,6 +173,7 @@ TaolunID：来源讨论 ID。
 | 二十二 | Rust / gix 树差异 | TL20261205T023523 |
 | 二十三 | Web / CSS 网格溢出 | TL20261205T023523 |
 | 二十四 | Rust / Git 接收 thin pack | TL20261205T032147 |
+| 二十五 | Web / Shiki 多主题与主题令牌 | TL20261205T200243 |
 
 ---
 

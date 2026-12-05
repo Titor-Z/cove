@@ -860,6 +860,39 @@ Git 客户端增量推送默认发送 thin pack，包内对象可使用 ref-delt
 
 ---
 
+## TL20261205T200243 — 亮色模式下的代码配色缺陷
+
+**TaolunID**：TL20261205T200243
+
+**TodoIDs[]**：
+
+- TD4F2A9C617B3D4E589A12C4D93E7B10AF
+- TD9C1E4B275D8A4F36B2C76E9D40A5F813
+
+**主题**：亮色模式下 README 代码块与改动视图的配色
+
+**结论**：
+
+亮色模式下出现两处配色缺陷。README 的围栏代码块背景取自 `--color-code`，该令牌在亮色主题中仍为深色取值，代码块因此保持黑底，与页面其余部分不一致。改动视图的差异行正文使用语法高亮 token，token 颜色来自固定暗色主题 `github-dark`，落在浅色卡片上即成为浅底浅字。
+
+根因是同一条：语法高亮 token 的颜色以行内 `color` 写入节点，CSS 主题令牌无法覆盖行内声明，因此主题切换对代码配色完全无效。
+
+处理方式是让高亮同时产出明暗两套颜色，token 不再内联 `color`，改为内联 `--shiki-light` 与 `--shiki-dark` 两个自定义属性，由 `:root[data-theme]` 选择生效值。语法高亮引擎同时加载 `github-light` 与 `github-dark`，`codeToTokens` 走多主题模式，主题切换不需要重新高亮或重渲染。
+
+代码区令牌 `--color-code`、`--color-code-text`、`--color-code-muted` 改为明暗两套取值，文件查看页、README 代码块、发行说明代码块、设置页推送命令一并跟随主题。代码区内仅对深色背景成立的两处白色叠加层（加载骨架与行悬停）替换为语义令牌，避免浅色底上不可见。
+
+**取舍**：
+
+选择双主题 CSS 变量而不是在主题切换时重新高亮。重新高亮需要把当前主题传入每个渲染调用并监听主题变化触发重算，改动面覆盖文件查看、改动视图与 Markdown 渲染三条路径；变量方案只改高亮输出格式与样式表，切换主题即时生效。
+
+选择让代码区跟随主题，而不是保留深色代码区。深色代码区在亮色模式下与白色面板割裂，且文件查看页占据主要阅读面积。
+
+**风险**：
+
+自定义属性在旧版浏览器中不生效时 token 会回退为继承色，代码变为单色，但仍可阅读；语法高亮库的 `github-light` 主题使高亮 chunk 体积略有增加。
+
+---
+
 ## 认知修正
 
 ### 记录一
@@ -1053,3 +1086,11 @@ Git 客户端增量推送默认发送 thin pack，包内对象可使用 ref-delt
 **认知纠正**：Git 推送与拉取一样会使用 thin pack。增量推送时客户端用 ref-delta 引用服务端已有对象，只传新增对象；服务端必须在写包时把仓库作为基对象查找入口传入，否则 gix-pack 报 `Ref delta objects are not supported` 并返回 400。
 **知识点**：`gix_pack::Bundle::write_to_directory` 的 `thin_pack_base_object_lookup` 参数传 `Some(&repo)` 才会启用 `LookupRefDeltaObjectsIter` 并重写为完整包；传 `None` 时走直通分支，遇到 ref-delta 直接失败。`gitserver-core` 的 `apply_commands` 已持有 `gix::Repository`，可直接传给 `write_pack`。
 **TaolunID**：TL20261205T032147
+
+### 记录二十五
+
+**技术方向**：Web / Shiki 多主题与主题令牌
+**版本号**：`shiki 4.6`、`forge 0.6.0`
+**认知纠正**：语法高亮 token 的颜色写在节点的行内 `color` 上，行内声明的优先级高于样式表，因此只靠 `data-theme` 覆盖 CSS 变量无法让代码配色跟随主题，浅色主题下会出现浅底浅字。语法高亮的配色必须与主题令牌同源。
+**知识点**：`codeToTokens` 传 `themes: { light, dark }` 时，token 的 `htmlStyle` 同时给出 `color`（默认主题）与 `--shiki-dark` 自定义属性；把 `color` 改名为 `--shiki-light` 交给样式表 `color: var(--shiki-light)` 使用，再由 `:root[data-theme='dark']` 切到 `--shiki-dark`，即可在不重新高亮的前提下切换配色。恒为深色背景的容器需要显式挂载强制暗色类。
+**TaolunID**：TL20261205T200243

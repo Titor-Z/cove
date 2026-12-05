@@ -1,6 +1,6 @@
 [package]
 name = "forge"
-version = "0.6.1"
+version = "0.6.2"
 edition = "2024"
 rust-version = "1.89"
 description = "极简、单二进制的 Git 代码托管服务"

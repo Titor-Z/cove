@@ -1,4 +1,5 @@
 @import 'tailwindcss';
+@import './styles/fonts.css';
 
 /* 设计令牌：GitLab 面板式界面，冷灰外层包围白色内容面板。 */
 @theme {
@@ -39,11 +40,11 @@
   --color-line-hover: #c4c3cb;
   --color-line-strong: #bfbfc3;
 
-  /* 代码与遮罩保持独立，避免暗色时整体反转。 */
+  /* 代码区跟随主题，遮罩保持独立。 */
   --color-topbar: #ececef;
-  --color-code: #1f1e24;
-  --color-code-text: #ececef;
-  --color-code-muted: #9d9ca1;
+  --color-code: #f6f8fa;
+  --color-code-text: #24292f;
+  --color-code-muted: #6e7781;
   --color-overlay: #1f1e24;
 
   /* 状态色。 */
@@ -63,7 +64,9 @@
   --shadow-panel: 0 1px 2px rgb(35 34 40 / 0.06);
   --radius-card: 12px;
   --shadow-card: 0 1px 2px rgb(35 34 40 / 0.03);
-  --font-mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
+  /* 自托管字体：Forge Sans 由 Geist（拉丁）与 Noto Sans SC（中日韩）合成，不再依赖系统字体。 */
+  --font-sans: 'Forge Sans', sans-serif;
+  --font-mono: 'Forge Mono', 'Forge Sans', monospace;
 }
 
 /* 暗色覆盖：所有语义令牌在 data-theme 切换时整体替换。 */
@@ -130,6 +133,14 @@
   color-scheme: light;
 }
 
+/* 语法高亮 token：内联自定义属性携带明暗两套颜色，由 data-theme 选择生效值。 */
+.tok {
+  color: var(--shiki-light);
+}
+:root[data-theme='dark'] .tok {
+  color: var(--shiki-dark);
+}
+
 /* 全局基线。 */
 html,
 body {
@@ -145,9 +156,7 @@ body {
   margin: 0;
   background: var(--color-shell);
   color: var(--color-ink-900);
-  font-family:
-    -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Noto Sans SC', 'PingFang SC',
-    'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+  font-family: var(--font-sans);
   font-size: 13px;
   -webkit-font-smoothing: antialiased;
 }

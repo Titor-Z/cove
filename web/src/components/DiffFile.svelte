@@ -158,7 +158,7 @@
                   <span class="whitespace-pre pr-4 pl-2 text-ink-700"
                     >{#if lineTokens(row.line)}{#each lineTokens(row.line) as token, tokenIndex (
                         tokenIndex
-                      )}<span style={token.style}>{token.text}</span>{/each}{:else if row.line.segments}{#each row.line.segments as segment, segmentIndex (
+                      )}<span class="tok" style={token.style}>{token.text}</span>{/each}{:else if row.line.segments}{#each row.line.segments as segment, segmentIndex (
                         segmentIndex
                       )}{#if segment.changed}<span class="rounded-sm {segmentClass(row.line.kind)}"
                             >{segment.text}</span
