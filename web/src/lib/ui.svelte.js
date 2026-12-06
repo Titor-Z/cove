@@ -1,5 +1,5 @@
 // 界面状态：记录侧栏收起状态并持久化到本地。
-const KEY = 'forge-sidebar-collapsed';
+const KEY = 'cove-sidebar-collapsed';
 
 /// 读取本地侧栏状态。
 function readCollapsed() {

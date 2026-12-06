@@ -323,7 +323,7 @@
         <form class="flex flex-wrap items-center gap-2" onsubmit={submitCompare}>
           <input
             class="input w-40 font-mono text-[12.5px]"
-            list="forge-compare-refs"
+            list="cove-compare-refs"
             placeholder="基准提交"
             bind:value={form.from}
             aria-label="基准提交"
@@ -339,7 +339,7 @@
           </button>
           <input
             class="input w-40 font-mono text-[12.5px]"
-            list="forge-compare-refs"
+            list="cove-compare-refs"
             placeholder="目标提交"
             bind:value={form.to}
             aria-label="目标提交"
@@ -349,7 +349,7 @@
             从共同祖先开始
           </label>
           <button type="submit" class="btn btn-secondary btn-sm">对比</button>
-          <datalist id="forge-compare-refs">
+          <datalist id="cove-compare-refs">
             <option value="HEAD"></option>
             {#each refs as name (name)}
               <option value={name}></option>

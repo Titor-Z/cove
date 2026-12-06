@@ -34,7 +34,7 @@
   }
 </script>
 
-<AuthShell title="登录" subtitle="使用账号与口令进入 forge">
+<AuthShell title="登录" subtitle="使用账号与口令进入 COVE">
   <form class="space-y-4" onsubmit={submit}>
     <div>
       <label class="label" for="username">账号</label>

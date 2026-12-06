@@ -499,6 +499,39 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "773648b94d0e5d620f64f280777445740e61fe701025087ec8b57f45c791888b"
 
 [[package]]
+name = "cove"
+version = "0.7.0"
+dependencies = [
+ "argon2 0.5.3",
+ "axum",
+ "axum-extra",
+ "base64",
+ "chrono",
+ "getrandom",
+ "gitserver-core",
+ "gitserver-http",
+ "gix",
+ "http-body-util",
+ "mime",
+ "mime_guess",
+ "nodblite",
+ "pulldown-cmark",
+ "rand",
+ "russh",
+ "rust-embed",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror",
+ "time",
+ "tokio",
+ "tower",
+ "tower-http",
+ "tracing",
+ "tracing-subscriber",
+]
+
+[[package]]
 name = "cpubits"
 version = "0.1.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -949,39 +982,6 @@ name = "foldhash"
 version = "0.2.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
-
-[[package]]
-name = "forge"
-version = "0.6.2"
-dependencies = [
- "argon2 0.5.3",
- "axum",
- "axum-extra",
- "base64",
- "chrono",
- "getrandom",
- "gitserver-core",
- "gitserver-http",
- "gix",
- "http-body-util",
- "mime",
- "mime_guess",
- "nodblite",
- "pulldown-cmark",
- "rand",
- "russh",
- "rust-embed",
- "serde",
- "serde_json",
- "sha2 0.10.9",
- "thiserror",
- "time",
- "tokio",
- "tower",
- "tower-http",
- "tracing",
- "tracing-subscriber",
-]
 
 [[package]]
 name = "form_urlencoded"

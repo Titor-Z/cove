@@ -1,0 +1,10 @@
+# 构建上下文只保留源码与前端工程，本机产物与本机数据不入镜像。
+target
+data
+.DS_Store
+.git
+.github
+docs
+*.nodb
+web/node_modules
+web/dist

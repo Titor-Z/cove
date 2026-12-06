@@ -3,7 +3,7 @@
 import { api } from './api.js';
 
 /// 本地缓存键。
-const STORAGE_KEY = 'forge-theme';
+const STORAGE_KEY = 'cove-theme';
 
 /// 合法主题值。
 const MODES = ['auto', 'light', 'dark'];

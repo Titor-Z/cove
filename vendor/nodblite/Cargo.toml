@@ -1,0 +1,41 @@
+[package]
+name = "nodblite"
+version = "0.7.2"
+edition = "2024"
+rust-version = "1.85"
+description = "一个像 SQLite 一样小巧的单文件 NoSQL 数据库(.nodb):MongoDB 风格文档模型,单文件零配置部署"
+license = "Apache-2.0"
+repository = "https://github.com/Titor-Z/nosqlite"
+keywords = ["database", "nosql", "embedded", "document", "single-file"]
+categories = ["database-implementations"]
+readme = "README.md"
+# 测试用的 Node 依赖体积大且与 crate 无关,不打进发布包
+exclude = ["tests/node_compat/node_modules", "tests/node_compat/.npm-cache"]
+
+[dependencies]
+getrandom = "0.4.3"
+redb = "3"
+regex = "1"
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[features]
+# Web 管理台:需要先产出 studio/nodblite.wasm(见 scripts/build-studio.sh)
+studio = []
+
+[dev-dependencies]
+redb = "3"
+
+[[bin]]
+name = "nodblite"
+path = "src/main.rs"
+
+# 单二进制 Web 管理台:内嵌前端资源与 wasm,默认不构建
+[[bin]]
+name = "nodblite-studio"
+path = "src/bin/nodblite-studio.rs"
+required-features = ["studio"]
+
+[lib]
+name = "nodblite"
+# rlib 供 Rust 调用;cdylib/staticlib 供 C ABI(nodblite-ffi)链接
+crate-type = ["rlib", "cdylib", "staticlib"]

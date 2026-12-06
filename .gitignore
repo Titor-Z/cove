@@ -4,3 +4,5 @@
 /web/dist
 .DS_Store
 *.nodb
+.env
+AGENTS.md

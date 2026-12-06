@@ -179,7 +179,7 @@
   <div class="shrink-0 pt-4">
     {#if !inProject && !compact}
       <div class="flex items-center justify-between px-0.5 pb-2 text-[11px] text-ink-400">
-        <span class="font-mono">forge {meta.version || ''}</span>
+        <span class="font-mono">COVE {meta.version || ''}</span>
         {#if meta.sshEnabled}
           <span class="flex items-center gap-1">
             <span class="h-1.5 w-1.5 rounded-full bg-success"></span>

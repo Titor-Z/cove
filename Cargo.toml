@@ -1,6 +1,6 @@
 [package]
-name = "forge"
-version = "0.6.2"
+name = "cove"
+version = "0.7.0"
 edition = "2024"
 rust-version = "1.89"
 description = "极简、单二进制的 Git 代码托管服务"
@@ -19,7 +19,8 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
 # 存储:nodblite 单文件文档库
-nodblite = { path = "../nosqlite" }
+# 本地 vendor 自 GitHub Titor-Z/nosqlite（b7f38be），避免构建期访问 GitHub
+nodblite = { path = "vendor/nodblite" }
 
 # Git:纯 Rust(gix)+ Smart HTTP / SSH 传输层
 gix = "0.80"

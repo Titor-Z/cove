@@ -1,5 +1,5 @@
 <script>
-  // 项目标识：优先显示自定义 LOGO，没有时使用默认的 forge 项目图标。
+  // 项目标识：优先显示自定义 LOGO，没有时使用默认的 COVE 项目图标。
   import Icon from './Icon.svelte';
 
   let { repository, size = 48 } = $props();

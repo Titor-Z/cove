@@ -7,7 +7,7 @@ use std::{env, net::SocketAddr, path::PathBuf};
 use crate::error::AppError;
 
 /// 会话 Cookie 名称。
-pub const SESSION_COOKIE: &str = "forge_session";
+pub const SESSION_COOKIE: &str = "cove_session";
 
 /// 应用运行配置。
 #[derive(Debug, Clone)]
@@ -35,33 +35,39 @@ pub struct Config {
 impl Config {
     /// 从环境变量加载配置并填充默认值。
     pub fn from_env() -> Result<Self, AppError> {
-        let data_dir = env::var("FORGE_DATA")
+        let data_dir = env::var("COVE_DATA")
             .map(PathBuf::from)
             .unwrap_or_else(|_| PathBuf::from("data"));
 
-        let database_path = data_dir.join("forge.nodb");
+        let database_path = data_dir.join("cove.nodb");
         let git_root = data_dir.join("git");
 
-        let bind_raw = env::var("FORGE_BIND").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
+        let bind_raw = env::var("COVE_BIND").unwrap_or_else(|_| "127.0.0.1:3000".to_string());
         let bind_address = bind_raw.parse::<SocketAddr>().map_err(|error| {
-            AppError::BadRequest(format!("FORGE_BIND 不是合法监听地址: {error}"))
+            AppError::BadRequest(format!("COVE_BIND 不是合法监听地址: {error}"))
         })?;
 
         let base_url =
-            env::var("FORGE_BASE_URL").unwrap_or_else(|_| format!("http://{bind_address}"));
+            env::var("COVE_BASE_URL").unwrap_or_else(|_| format!("http://{bind_address}"));
 
         let ssh_bind_raw =
-            env::var("FORGE_SSH_BIND").unwrap_or_else(|_| "127.0.0.1:2222".to_string());
+            env::var("COVE_SSH_BIND").unwrap_or_else(|_| "127.0.0.1:2222".to_string());
         let ssh_bind = if matches!(ssh_bind_raw.trim(), "" | "off" | "none" | "disable") {
             None
         } else {
             Some(ssh_bind_raw.parse::<SocketAddr>().map_err(|error| {
-                AppError::BadRequest(format!("FORGE_SSH_BIND 不是合法监听地址: {error}"))
+                AppError::BadRequest(format!("COVE_SSH_BIND 不是合法监听地址: {error}"))
             })?)
         };
 
+        // 空串与纯空白视为未设置，交由基地址推导，避免 compose 传空变量得到空地址。
+        let ssh_url_override = env::var("COVE_SSH_URL")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty());
+
         let ssh_url = ssh_bind.map(|bind| {
-            env::var("FORGE_SSH_URL").unwrap_or_else(|_| {
+            ssh_url_override.unwrap_or_else(|| {
                 let host = host_from_url(&base_url)
                     .map(|host| host.to_string())
                     .unwrap_or_else(|| bind.ip().to_string());
@@ -76,6 +82,13 @@ impl Config {
 
         let ssh_host_key_path = data_dir.join("ssh_host_ed25519_key");
 
+        let session_days = match env::var("COVE_SESSION_DAYS") {
+            Ok(raw) => raw.trim().parse::<i64>().map_err(|error| {
+                AppError::BadRequest(format!("COVE_SESSION_DAYS 不是合法天数: {error}"))
+            })?,
+            Err(_) => 30,
+        };
+
         Ok(Self {
             data_dir,
             database_path,
@@ -85,7 +98,7 @@ impl Config {
             ssh_host_key_path,
             base_url,
             ssh_url,
-            session_days: 30,
+            session_days,
         })
     }
 

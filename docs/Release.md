@@ -5,6 +5,29 @@
 
 ---
 
+## 0.7.0 — 2026-12-06
+
+项目由 forge 更名为 COVE，环境变量前缀、数据文件名与会话 Cookie 随之改名；同时提供构建与运行合一的 Docker 单镜像，使容器部署只需一个镜像与几个环境变量。
+
+### 更新内容
+
+- 界面品牌、页面标题、LICENSE 署名与服务日志从 forge 改为 COVE。
+- 环境变量前缀由 `FORGE_` 改为 `COVE_`，数据文件由 `forge.nodb` 改为 `cove.nodb`，会话 Cookie 由 `forge_session` 改为 `cove_session`。
+- 升级方式：重命名数据文件为 `cove.nodb`，部署脚本中的 `FORGE_*` 改为 `COVE_*`；旧会话失效，需重新登录。
+- 新增 `Dockerfile` 与 `docker-compose.yml`，运行层为 Alpine 加静态二进制，运行时不执行包管理器、不联网。
+- 新增 `.env.example`，集中说明端口映射、对外地址、SSH 端口与镜像源。
+- 镜像内置 `COVE_SSH_BIND=0.0.0.0:2222`，容器端口映射可直接转发 SSH。
+- `vendor/nodblite` 收入仓库，构建过程不依赖外部仓库。
+- 修复 `COVE_SSH_URL` 为空串或空白时得到空地址的问题，改回按 `COVE_BASE_URL` 推导。
+- README 补充 docker run 必填变量、配置表取值语义、SSH 公钥认证与端口语义、反向代理体积限制与 Nginx Proxy Manager 写法、常见问题。
+
+**TodoLists[]**
+
+- TD49B812FE670D44E6A87AD0D828778C46
+- TDB4F7D7EA3C9B4AE2B7F31DCF5057CA3E
+
+---
+
 ## 0.6.2 — 2026-12-05
 
 修复亮色模式下的代码配色：语法高亮此前固定使用暗色主题，README 代码块在浅色页面中仍为黑底，改动视图的代码正文为浅底浅字。本次将高亮主题改为明暗双套，代码区令牌改为明暗两套取值，代码配色随界面主题切换。
@@ -129,8 +152,8 @@
 
 ### 配置
 
-- `FORGE_SSH_BIND`：SSH 监听地址，默认 `127.0.0.1:2222`，设为 `off`、`none` 或 `disable` 关闭。
-- `FORGE_SSH_URL`：对外 SSH 克隆基地址，默认根据 `FORGE_BASE_URL` 与监听端口推导。
+- `COVE_SSH_BIND`：SSH 监听地址，默认 `127.0.0.1:2222`，设为 `off`、`none` 或 `disable` 关闭。
+- `COVE_SSH_URL`：对外 SSH 克隆基地址，默认根据 `COVE_BASE_URL` 与监听端口推导。
 - SSH 与 HTTPS + 访问令牌并存，已有令牌继续可用。
 
 ### 已知限制

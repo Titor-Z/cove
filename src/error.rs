@@ -83,7 +83,7 @@ impl IntoResponse for AppError {
         match self {
             Self::Unauthorized => (
                 status,
-                [("WWW-Authenticate", "Basic realm=\"forge\"")],
+                [("WWW-Authenticate", "Basic realm=\"COVE\"")],
                 body,
             )
                 .into_response(),

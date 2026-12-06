@@ -13,7 +13,7 @@ use sha2::{Digest, Sha256};
 use crate::error::AppError;
 
 /// 个人访问 Token 的明文前缀，用于识别用户输入的是 Token 而非口令。
-pub const TOKEN_PREFIX: &str = "forge_";
+pub const TOKEN_PREFIX: &str = "cove_";
 
 /// Argon2 口令哈希与校验。
 pub struct PasswordCrypto;

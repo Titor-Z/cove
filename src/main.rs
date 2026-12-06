@@ -1,4 +1,4 @@
-//! forge 服务端启动入口。
+//! cove 服务端启动入口。
 //!
 //! 负责加载配置、打开数据库、初始化各领域服务，并启动 HTTP 服务。
 
@@ -118,7 +118,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 tracing::error!(%error, "SSH 服务退出");
             }
         });
-        tracing::info!(address = %bind, "forge SSH 已启动");
+        tracing::info!(address = %bind, "COVE SSH 已启动");
     }
 
     let router = web::build_router(state).layer(TraceLayer::new_for_http());
@@ -127,7 +127,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!(
         address = %config.bind_address,
         data = %config.data_dir.display(),
-        "forge 已启动"
+        "COVE 已启动"
     );
 
     axum::serve(listener, router).await?;
@@ -137,7 +137,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 /// 初始化日志订阅器。
 fn init_tracing() {
     let filter = EnvFilter::try_from_default_env()
-        .unwrap_or_else(|_| EnvFilter::new("forge=info,tower_http=info"));
+        .unwrap_or_else(|_| EnvFilter::new("cove=info,tower_http=info"));
     tracing_subscriber::fmt().with_env_filter(filter).init();
 }
 

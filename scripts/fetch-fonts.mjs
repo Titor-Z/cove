@@ -19,19 +19,19 @@ const CSS_OUT = join(ROOT, 'web/src/styles/fonts.css');
 // 因此拉丁字形交给排在最后的 Geist，中日韩字形交给排在前面的 Noto Sans SC。
 const SOURCES = [
   {
-    family: 'Forge Sans', // 对外单一字体名
+    family: 'Cove Sans', // 对外单一字体名
     dir: 'noto-sans-sc',
     query: 'Noto+Sans+SC:wght@400;500;600',
     license: 'https://raw.githubusercontent.com/notofonts/noto-cjk/main/Sans/LICENSE',
   },
   {
-    family: 'Forge Sans', // 拉丁字形，声明在后覆盖 Noto 的拉丁片段
+    family: 'Cove Sans', // 拉丁字形，声明在后覆盖 Noto 的拉丁片段
     dir: 'geist',
     query: 'Geist:wght@400;500;600',
     license: 'https://raw.githubusercontent.com/vercel/geist-font/main/LICENSE.txt',
   },
   {
-    family: 'Forge Mono', // 等宽，无中日韩字形，中文回落到 Forge Sans
+    family: 'Cove Mono', // 等宽，无中日韩字形，中文回落到 Cove Sans
     dir: 'jetbrains-mono',
     query: 'JetBrains+Mono:wght@400;500;600',
     license: 'https://cdn.jsdelivr.net/gh/JetBrains/JetBrainsMono@master/OFL.txt',
@@ -132,7 +132,7 @@ for (const source of SOURCES) blocks.push(...(await buildSource(source)));
 await mkdir(dirname(CSS_OUT), { recursive: true });
 await writeFile(
   CSS_OUT,
-  `/* 由 scripts/fetch-fonts.mjs 生成，请勿手改。\n * Forge Sans = Geist（拉丁）+ Noto Sans SC（中日韩），Forge Mono = JetBrains Mono。\n */\n${blocks.join('\n')}\n`,
+  `/* 由 scripts/fetch-fonts.mjs 生成，请勿手改。\n * Cove Sans = Geist（拉丁）+ Noto Sans SC（中日韩），Cove Mono = JetBrains Mono。\n */\n${blocks.join('\n')}\n`,
 );
 
 const total = (await readFile(CSS_OUT, 'utf8')).length;

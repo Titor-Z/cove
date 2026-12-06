@@ -1,0 +1,39 @@
+services:
+  cove:
+    build:
+      context: .
+      args:
+        # 切回官方源时改为：deb.debian.org / https://static.rust-lang.org / https://registry.npmjs.org
+        APT_MIRROR: ${APT_MIRROR:-mirrors.ustc.edu.cn}
+        RUSTUP_DIST_SERVER: ${RUSTUP_DIST_SERVER:-https://rsproxy.cn}
+        RUSTUP_UPDATE_ROOT: ${RUSTUP_UPDATE_ROOT:-https://rsproxy.cn/rustup}
+        CARGO_REGISTRY: ${CARGO_REGISTRY:-sparse+https://rsproxy.cn/index/}
+        NODE_IMAGE: ${NODE_IMAGE:-node:26-alpine}
+        NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
+    image: cove:0.7.0
+    container_name: cove
+    restart: unless-stopped
+    user: "1000:1000"
+    ports:
+      # 宿主机端口与容器内监听端口保持一致，clone 地址才推导正确。
+      - "${COVE_PORT:-3000}:${COVE_PORT:-3000}"
+      - "${COVE_SSH_PORT:-2222}:${COVE_SSH_PORT:-2222}"
+    environment:
+      COVE_DATA: /data
+      COVE_BIND: 0.0.0.0:${COVE_PORT:-3000}
+      COVE_PORT: ${COVE_PORT:-3000}
+      # 对外访问地址，反代或域名部署时必须填真实地址，否则 clone 地址会错。
+      COVE_BASE_URL: ${COVE_BASE_URL:-http://127.0.0.1:3000}
+      # SSH 端口跟随 COVE_SSH_PORT；关闭 SSH 时把下面一行改成 off 并停用端口映射。
+      COVE_SSH_BIND: 0.0.0.0:${COVE_SSH_PORT:-2222}
+      COVE_SSH_URL: ${COVE_SSH_URL:-}
+      COVE_SESSION_DAYS: ${COVE_SESSION_DAYS:-30}
+      RUST_LOG: ${RUST_LOG:-cove=info,tower_http=info}
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:${COVE_PORT:-3000}/api/health"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s

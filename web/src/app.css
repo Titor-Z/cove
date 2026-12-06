@@ -8,16 +8,16 @@
   --color-shell-strong: #e0e0e5;
   --color-shell-soft: #f4f4f7;
 
-  /* 靛蓝主色，负责主操作、链接与选中态。 */
-  --color-brand-50: #eef6ff;
-  --color-brand-100: #d9ebff;
-  --color-brand-200: #b7d8ff;
-  --color-brand-300: #85bfff;
-  --color-brand-400: #4a9eff;
-  --color-brand-500: #1f75cb;
-  --color-brand-600: #1068bf;
-  --color-brand-700: #0b5cad;
-  --color-brand-800: #0a4a8c;
+  /* 取自标志右上角的 Cove 蓝，负责主操作、链接与选中态。 */
+  --color-brand-50: #eef1ff;
+  --color-brand-100: #dde3ff;
+  --color-brand-200: #c2ccff;
+  --color-brand-300: #9aa9ff;
+  --color-brand-400: #6d81ff;
+  --color-brand-500: #2b4bff;
+  --color-brand-600: #1e3ae6;
+  --color-brand-700: #1a30bb;
+  --color-brand-800: #172a94;
 
   --color-ink-900: #232228;
   --color-ink-800: #333238;
@@ -64,9 +64,9 @@
   --shadow-panel: 0 1px 2px rgb(35 34 40 / 0.06);
   --radius-card: 12px;
   --shadow-card: 0 1px 2px rgb(35 34 40 / 0.03);
-  /* 自托管字体：Forge Sans 由 Geist（拉丁）与 Noto Sans SC（中日韩）合成，不再依赖系统字体。 */
-  --font-sans: 'Forge Sans', sans-serif;
-  --font-mono: 'Forge Mono', 'Forge Sans', monospace;
+  /* 自托管字体：Cove Sans 由 Geist（拉丁）与 Noto Sans SC（中日韩）合成，不再依赖系统字体。 */
+  --font-sans: 'Cove Sans', sans-serif;
+  --font-mono: 'Cove Mono', 'Cove Sans', monospace;
 }
 
 /* 暗色覆盖：所有语义令牌在 data-theme 切换时整体替换。 */
@@ -76,15 +76,15 @@
   --color-shell-strong: #17171e;
   --color-shell-soft: #121218;
 
-  --color-brand-50: #0d2036;
-  --color-brand-100: #12304f;
-  --color-brand-200: #17456f;
-  --color-brand-300: #3d8bd6;
-  --color-brand-400: #4f9eea;
-  --color-brand-500: #428fdc;
-  --color-brand-600: #5ba6ee;
-  --color-brand-700: #7fc0ff;
-  --color-brand-800: #a5d4ff;
+  --color-brand-50: #101538;
+  --color-brand-100: #171e52;
+  --color-brand-200: #222b73;
+  --color-brand-300: #3d4cc4;
+  --color-brand-400: #5468f0;
+  --color-brand-500: #6a7bff;
+  --color-brand-600: #8a97ff;
+  --color-brand-700: #aab4ff;
+  --color-brand-800: #c9d0ff;
 
   --color-ink-900: #f2f2f6;
   --color-ink-800: #e2e2ea;

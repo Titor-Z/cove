@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# forge 后端端到端冒烟测试。
+# cove 后端端到端冒烟测试。
 #
 # 在临时目录与独立端口启动服务，验证注册、仓库、Token、Git 推送、
 # 代码浏览、私有仓库鉴权、管理员控制台、仓库删除与重启恢复。
@@ -8,10 +8,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-PORT="${FORGE_SMOKE_PORT:-34123}"
-SSH_PORT="${FORGE_SMOKE_SSH_PORT:-$((PORT + 1))}"
+PORT="${COVE_SMOKE_PORT:-34123}"
+SSH_PORT="${COVE_SMOKE_SSH_PORT:-$((PORT + 1))}"
 BASE="http://127.0.0.1:${PORT}"
-WORK="$(mktemp -d "${TMPDIR:-/tmp}/forge-smoke.XXXXXX")"
+WORK="$(mktemp -d "${TMPDIR:-/tmp}/cove-smoke.XXXXXX")"
 COOKIE="$WORK/cookies.txt"
 LOG="$WORK/server.log"
 PID=""
@@ -40,9 +40,9 @@ expect_contains() {
 
 # 启动服务并等待健康检查通过。
 start_server() {
-  FORGE_DATA="$WORK/data" FORGE_BIND="127.0.0.1:${PORT}" \
-    FORGE_SSH_BIND="127.0.0.1:${SSH_PORT}" RUST_LOG=error \
-    ./target/debug/forge >"$LOG" 2>&1 &
+  COVE_DATA="$WORK/data" COVE_BIND="127.0.0.1:${PORT}" \
+    COVE_SSH_BIND="127.0.0.1:${SSH_PORT}" RUST_LOG=error \
+    ./target/debug/cove >"$LOG" 2>&1 &
   PID=$!
 
   for _ in $(seq 1 50); do
@@ -74,7 +74,7 @@ cleanup() {
 trap cleanup EXIT
 
 step 1 "编译 debug 二进制"
-cargo build --quiet --bin forge
+cargo build --quiet --bin cove
 
 step 2 "启动服务"
 start_server
@@ -95,7 +95,7 @@ TOKEN_JSON=$(curl -fsS -b "$COOKIE" -X POST "$BASE/api/tokens" \
   -H 'content-type: application/json' \
   -d '{"name":"smoke"}')
 TOKEN=$(python3 -c 'import json,sys; print(json.load(sys.stdin)["plain_text"])' <<<"$TOKEN_JSON")
-expect_contains "$TOKEN" 'forge_' '签发令牌'
+expect_contains "$TOKEN" 'cove_' '签发令牌'
 
 step 6 "克隆并推送首个提交"
 git "${GIT_OVERRIDE[@]}" clone "$BASE/smoke/demo.git" "$WORK/demo" >/dev/null 2>&1
